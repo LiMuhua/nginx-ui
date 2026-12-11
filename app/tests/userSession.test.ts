@@ -12,12 +12,14 @@ Object.assign(globalThis, {
     location: { protocol: 'http:' },
   }),
   $gettext: (text: string) => text,
-  useGlobalApp: () => ({
-    message: {
-      error: (content: string) => reportedErrors.push(content),
-    },
-  }),
 })
+// The HTTP error handler reports through antdv-next's static message holder,
+// which the user store shares with curd.
+mock.module('antdv-next', () => ({
+  message: {
+    error: (content: string) => reportedErrors.push(content),
+  },
+}))
 mock.module('@vueuse/integrations/useCookies', () => ({
   useCookies: () => ({
     set() {},

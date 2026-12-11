@@ -1,4 +1,5 @@
 import type { CosyError, CosyErrorRecord } from './types'
+import { message } from 'antdv-next'
 
 const errors: Record<string, CosyErrorRecord> = {}
 
@@ -67,8 +68,11 @@ export function useMessageDedupe(interval = 5000): MessageDedupe {
       if (!lastMessages.has(content) || (now - (lastMessages.get(content) || 0)) > interval) {
         lastMessages.set(content, now)
 
-        // Use global App context with fallback
-        const { message } = useGlobalApp()
+        // curd reports save failures through antdv-next's static message holder.
+        // The App-context holder renders at the same position, and curd's
+        // generic 'Failed to save data' covered the plugin field errors.
+        // Sharing the static holder stacks the notices. Remove this when curd
+        // accepts a message instance or an onSaveError hook.
         message.error(content, duration)
       }
     },
