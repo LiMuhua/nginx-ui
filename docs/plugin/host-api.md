@@ -80,8 +80,12 @@ files in the plugin's data directory instead.
 { "jsonrpc": "2.0", "id": 23, "result": { "settings": { "timeout": 120 } } }
 ```
 
-`host.i18n.locale` returns the interface language, such as `{ "locale":
-"zh_CN" }`, for localizing notifications or log messages.
+`host.i18n.locale` returns the default interface language of the node, which
+is `en`, such as `{ "locale": "en" }`. Nginx UI keeps the interface language
+per signed in user, not per node, so a plugin cannot learn the language of the
+person a call comes from. Write notification and log texts in English, or ship
+translations the interface applies, see
+[Templates and Translations](./capabilities/content.md#translations).
 
 ## Credentials
 

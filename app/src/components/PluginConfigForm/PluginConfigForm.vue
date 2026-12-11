@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ConfigurationField } from '@/api/plugin'
 import ListFieldInput from '@/components/ListFieldInput'
+import { translatePluginText } from '@/plugin/text'
 import {
   configurationFieldControl,
   configurationSecretDisplayValue,
@@ -80,8 +81,8 @@ function onList(key: string, list: string[]) {
   <AFormItem
     v-for="field in props.fields"
     :key="field.key"
-    :label="field.display_name"
-    :extra="field.help_text"
+    :label="translatePluginText(field.display_name)"
+    :extra="translatePluginText(field.help_text) || undefined"
     :required="field.required"
   >
     <ASwitch

@@ -4,6 +4,7 @@ import { ExperimentOutlined } from '@antdv-next/icons'
 import { testDeployTarget } from '@/api/cert_deploy'
 import PluginConfigForm from '@/components/PluginConfigForm'
 import { isConfigurationFieldEmpty } from '@/components/PluginConfigForm/configFields'
+import { translatePluginText } from '@/plugin/text'
 import {
   certificateOptions,
   deployKinds,
@@ -33,7 +34,10 @@ const kind = computed(() => findDeployKind(target.value.kind))
 // A target whose plugin is gone keeps its stored kind selectable, so it is
 // not changed by accident.
 const kindOptions = computed(() => {
-  const options = deployKinds.value.map(item => ({ label: item.name, value: item.kind }))
+  const options = deployKinds.value.map(item => ({
+    label: translatePluginText(item.name),
+    value: item.kind,
+  }))
   if (target.value.kind && !options.some(option => option.value === target.value.kind))
     options.push({ label: target.value.kind, value: target.value.kind })
   return options
@@ -63,7 +67,9 @@ watch(() => target.value.kind, value => {
 async function handleDryRun() {
   const missing = kind.value?.fields.find(field => field.required && isConfigurationFieldEmpty(field.type, config.value[field.key]))
   if (missing) {
-    message.warning($gettext('Please fill in %{field}', { field: missing.display_name }))
+    message.warning($gettext('Please fill in %{field}', {
+      field: translatePluginText(missing.display_name),
+    }))
     return
   }
 
