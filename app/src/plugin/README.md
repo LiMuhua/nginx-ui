@@ -26,8 +26,6 @@ window.NginxUI = {
   shared: {
     vue, vueRouter, pinia, antdvNext, antdvIcons, vueuse,
     gettext,        // the host vue3-gettext instance
-    http,           // deprecated host API client, warns on first use; gone
-                    // once ENFORCE_CORE_API is on (see coreHttp.ts)
     versions,       // { vue, 'vue-router', pinia, 'antdv-next', '@vueuse/core' }
     ui: {
       // Opens the host DNS credential form in a modal. Resolves with
@@ -78,7 +76,7 @@ marked `failed` and the other plugins keep loading.
 | `loadChunk(name)` | Loads an on-demand chunk declared in `webapp.chunks` and resolves with the exports the chunk handed to `registerChunk`. See Chunks. |
 | `http` | Axios instance with `baseURL: ./api/plugins/{id}/http`, carrying the same `Authorization`, `X-Node-ID` and `X-Secure-Session-ID` headers as the core client. Plain axios semantics: it resolves with an `AxiosResponse`. |
 | `wsUrl(path)` | Absolute `ws:` or `wss:` URL of a path under the plugin `http` route, built like the host's own WebSocket URLs: the short WebSocket token (never the session token) and the selected node id travel in the query string, because a browser WebSocket cannot send headers. Before the short token is available the URL carries no credential and the upgrade is rejected, so read it when opening the socket rather than caching it. The plugin route accepts those query credentials for upgrade requests only, and strips them before the request reaches the plugin. A plugin must not build such a URL itself. |
-| `coreHttp` | The host API client (`./api`). Built by `coreHttpFor` in `coreHttp.ts`. A plugin whose approved permissions lack `core_api` gets a wrapper whose first call logs a deprecation warning while `ENFORCE_CORE_API` is off; once it is on, every call of such a plugin rejects. Turning it on also removes the deprecated `window.NginxUI.shared.http`. Once enforced, `get('/dns_credentials')` of such a plugin is still answered from `listDnsCredentials` (no secrets, no pagination), so DNS-01 releases from before that helper keep their credential picker. Bundles run in the host page, so this keeps honest plugins to what they declared; it is not a security boundary. |
+| `coreHttp` | The host API client (`./api`). Built by `coreHttpFor` in `coreHttp.ts`. Only a plugin whose approved permissions include `core_api` receives it; any other plugin gets a client whose every call rejects, and `window.NginxUI.shared.http` no longer exists. `get('/dns_credentials')` of such a plugin is still answered from `listDnsCredentials` (no secrets, no pagination), so DNS-01 releases from before that helper keep their credential picker. Bundles run in the host page, so this keeps honest plugins to what they declared; it is not a security boundary. Static pages are planned to get a separate sandboxed bridge, see `docs/plugin/pages.md`. |
 | `manifest` | The plugin manifest. |
 | `host` | Read-only reactive `{ theme, locale, nodeId, username }`. Stores are never exposed. |
 
@@ -230,6 +228,10 @@ parent.postMessage({ type: 'nginx-ui:theme' }, location.origin)
 
 The host answers only messages whose source is that iframe, and pushes a new
 `nginx-ui:theme` message whenever the host theme changes.
+
+This bridge carries the token and the theme only. Static pages are planned to
+get a separate sandboxed bridge for the plugin's HTTP endpoints and the REST
+API, described in `docs/plugin/pages.md`.
 
 ## Developing a plugin
 

@@ -83,14 +83,14 @@ declares `core_api` and goes through `registry.coreHttp`, never around it.
 Judge a plugin with a browser bundle by who publishes it, as you would its
 process.
 
-::: warning Deprecation
-Nginx UI does not refuse the REST API to a bundle without `core_api` yet. Such
-a bundle still gets a working `registry.coreHttp`, and its first call logs a
-deprecation warning in the browser console. `window.NginxUI.shared.http`, the
-same client without any check, is deprecated as well and warns on first use.
-A later release rejects every `registry.coreHttp` call of a plugin without the
-approved `core_api` permission and removes `window.NginxUI.shared.http`.
-Declare `core_api` now if the bundle needs the REST API.
+::: warning Enforcement
+Enforcement is on: every `registry.coreHttp` call of a plugin without the
+approved `core_api` permission rejects, and `window.NginxUI.shared.http` no
+longer exists. Declare `core_api` if the bundle needs the REST API and use
+`registry.coreHttp`. The check keeps honest bundles to what they declared;
+it is not a security boundary, because a bundle runs in the page and can
+send its own requests. Static pages will get their own sandboxed bridge
+instead, see [Static Pages](./pages.md).
 :::
 
 ### Sensitive Permissions
