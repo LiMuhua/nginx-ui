@@ -19,6 +19,7 @@ import (
 
 	"github.com/0xJacky/Nginx-UI/internal/event"
 	"github.com/0xJacky/Nginx-UI/internal/plugin"
+	"github.com/0xJacky/Nginx-UI/internal/plugin/protocol"
 	"github.com/0xJacky/Nginx-UI/model"
 	"github.com/0xJacky/Nginx-UI/query"
 	"github.com/stretchr/testify/assert"
@@ -48,6 +49,7 @@ type fakePush struct {
 func (s *fakeSource) Kinds() []TargetKind {
 	return []TargetKind{{Kind: testKind, Name: "Test CDN", Fields: []KindField{
 		{Key: "zone_id", DisplayName: "Zone ID", Required: true},
+		{Key: "tags", Type: protocol.ConfigurationFieldList, DisplayName: "Tags", Required: true},
 	}}}
 }
 
@@ -165,7 +167,7 @@ func createCert(t *testing.T, db *gorm.DB, name string) *model.Cert {
 
 func createTarget(t *testing.T, db *gorm.DB, name string, certID uint64, enabled bool) *model.CertDeployTarget {
 	t.Helper()
-	target := &model.CertDeployTarget{Name: name, Kind: testKind, Config: map[string]string{"zone_id": name}, CertID: certID, Enabled: enabled}
+	target := &model.CertDeployTarget{Name: name, Kind: testKind, Config: map[string]string{"zone_id": name, "tags": `["a","b"]`}, CertID: certID, Enabled: enabled}
 	require.NoError(t, db.Create(target).Error)
 	return target
 }
@@ -330,11 +332,11 @@ func TestDryRunChangesNothing(t *testing.T) {
 	source := registerFakeSource()
 
 	source.reset(0)
-	_, err := DryRun(t.Context(), testKind, map[string]string{"zone_id": "z"}, 0)
+	_, err := DryRun(t.Context(), testKind, map[string]string{"zone_id": "z", "tags": `["a","b"]`}, 0)
 	assert.Error(t, err, "without a certificate there is nothing to test with")
 
 	certModel := createCert(t, db, "example.com")
-	message, err := DryRun(t.Context(), testKind, map[string]string{"zone_id": "z"}, 0)
+	message, err := DryRun(t.Context(), testKind, map[string]string{"zone_id": "z", "tags": `["a","b"]`}, 0)
 	require.NoError(t, err)
 	assert.Equal(t, "pushed example.com", message)
 	pushes := source.recorded()
@@ -356,7 +358,13 @@ func TestValidateConfigAndKinds(t *testing.T) {
 	require.NotEmpty(t, kinds)
 	assert.Equal(t, testKind, kinds[0].Kind)
 
-	assert.NoError(t, ValidateConfig(t.Context(), testKind, map[string]string{"zone_id": "z"}))
+	assert.NoError(t, ValidateConfig(t.Context(), testKind, map[string]string{"zone_id": "z", "tags": `["a","b"]`}))
+
+	// A required list is unfilled when it holds no non-blank string.
+	for _, tags := range []string{"[]", `[""]`, `[" "]`} {
+		assert.Error(t, ValidateConfig(t.Context(), testKind, map[string]string{"zone_id": "z", "tags": tags}), tags)
+	}
+
 	for _, tc := range []struct {
 		kind   string
 		config map[string]string

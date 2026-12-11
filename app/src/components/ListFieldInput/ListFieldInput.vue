@@ -8,6 +8,11 @@ interface ListRow {
   text: string
 }
 
+const props = defineProps<{
+  /** Masks every row, for a list of credentials. */
+  secret?: boolean
+}>()
+
 const items = defineModel<string[]>('value', { required: true })
 
 const container = useTemplateRef<HTMLElement>('container')
@@ -63,7 +68,14 @@ async function addRow() {
       <template #item="{ element: row, index }">
         <div class="list-row">
           <HolderOutlined class="list-handle" :aria-label="$gettext('Drag to reorder')" />
+          <AInputPassword
+            v-if="props.secret"
+            :value="row.text"
+            autocomplete="new-password"
+            @update:value="(text: unknown) => setText(row, String(text ?? ''))"
+          />
           <AInput
+            v-else
             :value="row.text"
             @update:value="(text: unknown) => setText(row, String(text ?? ''))"
           />

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { ConfigurationField } from '@/api/plugin'
+import ListFieldInput from '@/components/ListFieldInput'
+import { parseConfigurationList, serializeConfigurationList } from './configFields'
 
 // Renders the form a plugin declares for a notify channel, a probe kind, a
 // storage backend or a deploy target.
@@ -42,6 +44,18 @@ function onBool(key: string, checked: boolean | string | number) {
     ? 'true'
     : 'false')
 }
+
+// A list field is one config string holding a JSON array of strings. An empty
+// list deletes the key, since an absent value is an empty field.
+function onList(key: string, list: string[]) {
+  const next = { ...values.value }
+  const serialized = serializeConfigurationList(list)
+  if (serialized === undefined)
+    delete next[key]
+  else
+    next[key] = serialized
+  values.value = next
+}
 </script>
 
 <template>
@@ -68,6 +82,12 @@ function onBool(key: string, checked: boolean | string | number) {
       :value="values[field.key]"
       :rows="4"
       @update:value="(value?: string | number) => update(field.key, value)"
+    />
+    <ListFieldInput
+      v-else-if="field.type === 'list'"
+      :value="parseConfigurationList(values[field.key])"
+      :secret="field.secret"
+      @update:value="(list: string[]) => onList(field.key, list)"
     />
     <AInputPassword
       v-else-if="field.secret"

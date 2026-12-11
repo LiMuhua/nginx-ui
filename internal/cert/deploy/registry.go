@@ -7,7 +7,6 @@ package deploy
 import (
 	"context"
 	"regexp"
-	"strings"
 	"sync"
 	"time"
 
@@ -19,7 +18,7 @@ import (
 // travel as strings whatever the type.
 type KindField struct {
 	Key string `json:"key"`
-	// Type is text (default when empty), textarea, number or bool.
+	// Type is text (default when empty), textarea, number, bool or list.
 	Type        string `json:"type,omitempty"`
 	DisplayName string `json:"display_name"`
 	HelpText    string `json:"help_text,omitempty"`
@@ -144,7 +143,7 @@ func ValidateConfig(ctx context.Context, kind string, config map[string]string) 
 		return err
 	}
 	for _, field := range offered.Fields {
-		if field.Required && strings.TrimSpace(config[field.Key]) == "" {
+		if field.Required && plugin.ConfigurationValueMissing(field.Type, config[field.Key]) {
 			return cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, field.Key, "it is required")
 		}
 	}

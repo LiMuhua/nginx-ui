@@ -3,6 +3,7 @@ import type { CertDeployTarget } from '@/api/cert_deploy'
 import { ExperimentOutlined } from '@antdv-next/icons'
 import { testDeployTarget } from '@/api/cert_deploy'
 import PluginConfigForm from '@/components/PluginConfigForm'
+import { isConfigurationFieldEmpty } from '@/components/PluginConfigForm/configFields'
 import {
   certificateOptions,
   deployKinds,
@@ -60,7 +61,7 @@ watch(() => target.value.kind, value => {
 })
 
 async function handleDryRun() {
-  const missing = kind.value?.fields.find(field => field.required && !config.value[field.key])
+  const missing = kind.value?.fields.find(field => field.required && isConfigurationFieldEmpty(field.type, config.value[field.key]))
   if (missing) {
     message.warning($gettext('Please fill in %{field}', { field: missing.display_name }))
     return
