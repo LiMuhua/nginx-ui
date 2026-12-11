@@ -10,6 +10,7 @@ import (
 	"github.com/0xJacky/Nginx-UI/internal/cert/deploy"
 	internalmcp "github.com/0xJacky/Nginx-UI/internal/mcp"
 	"github.com/0xJacky/Nginx-UI/internal/middleware"
+	"github.com/0xJacky/Nginx-UI/internal/plugin"
 	"github.com/0xJacky/Nginx-UI/model"
 	"github.com/0xJacky/Nginx-UI/query"
 	"github.com/gin-gonic/gin"
@@ -41,11 +42,11 @@ func InitRouter(r *gin.RouterGroup) {
 		BeforeRecover(mutationMiddleware...)
 	c.GetListHook(func(ctx *cosy.Ctx[model.CertDeployTarget]) {
 		ctx.SetFussy("name").SetEqual("kind", "cert_id", "enabled")
-		redactForServiceTokens(ctx)
+		setTargetView(ctx)
 	})
-	c.GetHook(redactForServiceTokens)
-	c.CreateHook(validateTarget)
-	c.ModifyHook(validateTarget)
+	c.GetHook(setTargetView)
+	c.CreateHook(validateTarget, respondTarget)
+	c.ModifyHook(validateTarget, respondTarget)
 	c.InitRouter(r)
 
 	// Target kinds enabled plugins offer, with the schema of their form.
@@ -62,39 +63,95 @@ func InitRouter(r *gin.RouterGroup) {
 	}
 }
 
-// redactedTarget is a target without its configuration values.
-type redactedTarget struct {
+// targetView is a target as a read returns it: declared secrets behind the
+// redaction placeholder, or no configuration at all for MCP service tokens.
+type targetView struct {
 	model.Model
-	Name    string `json:"name"`
-	Kind    string `json:"kind"`
-	CertID  uint64 `json:"cert_id"`
-	Enabled bool   `json:"enabled"`
+	Name    string            `json:"name"`
+	Kind    string            `json:"kind"`
+	Config  map[string]string `json:"config,omitempty"`
+	CertID  uint64            `json:"cert_id"`
+	Enabled bool              `json:"enabled"`
 }
 
-func redactTarget(target *model.CertDeployTarget) redactedTarget {
-	return redactedTarget{
+func viewOfTarget(target *model.CertDeployTarget, hideConfig bool) targetView {
+	view := targetView{
 		Model:   target.Model,
 		Name:    target.Name,
 		Kind:    target.Kind,
 		CertID:  target.CertID,
 		Enabled: target.Enabled,
 	}
-}
-
-// redactForServiceTokens keeps the credentials of a target away from MCP
-// service tokens, which only read.
-func redactForServiceTokens(ctx *cosy.Ctx[model.CertDeployTarget]) {
-	if internalmcp.IsServiceTokenRequest(ctx.Context) {
-		ctx.SetTransformer(redactTarget)
+	if !hideConfig {
+		view.Config = deploy.RedactConfig(target.Kind, target.Config)
 	}
+	return view
 }
 
-// validateTarget checks the certificate binding and lets the plugin behind
-// the kind check the configuration when a target is created or its kind or
-// values change. The payload may carry only some fields on modify, so the
-// stored ones fill the gaps.
+// setTargetView redacts the credentials of a target for every read. MCP
+// service tokens, which only read, get no configuration at all.
+func setTargetView(ctx *cosy.Ctx[model.CertDeployTarget]) {
+	hideConfig := internalmcp.IsServiceTokenRequest(ctx.Context)
+	ctx.SetTransformer(func(target *model.CertDeployTarget) targetView {
+		return viewOfTarget(target, hideConfig)
+	})
+}
+
+// getTarget answers with a stored target and its redacted configuration.
+func getTarget(c *gin.Context) {
+	id := cast.ToUint64(c.Param("id"))
+	if contextID, ok := c.Get("id"); ok {
+		id = cast.ToUint64(contextID)
+	}
+	target, err := query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(id)).First()
+	if err != nil {
+		cosy.ErrHandler(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, viewOfTarget(target, false))
+}
+
+// respondTarget answers create and modify with the redacted form of the
+// stored target, the same shape a read returns.
+func respondTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
+	ctx.ExecutedHook(func(ctx *cosy.Ctx[model.CertDeployTarget]) {
+		ctx.Context.Set("id", ctx.Model.ID)
+	})
+	ctx.SetNextHandler(getTarget)
+}
+
+// validateTarget resolves the redaction placeholders a modify may echo,
+// rejects them on create, checks the certificate binding and lets the plugin
+// behind the kind check the configuration when a target is created or its
+// kind or values change. The payload may carry only some fields on modify, so
+// the stored ones fill the gaps.
 func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 	ctx.BeforeExecuteHook(func(ctx *cosy.Ctx[model.CertDeployTarget]) {
+		_, hasKind := ctx.Payload["kind"]
+		_, hasConfig := ctx.Payload["config"]
+		kind := ctx.Model.Kind
+		if !hasKind {
+			kind = ctx.OriginModel.Kind
+		}
+
+		switch {
+		case ctx.OriginModel.ID == 0:
+			// A create has no stored values a placeholder could stand for.
+			if field, ok := deploy.RedactedConfigField(ctx.Model.Config); ok {
+				ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, field,
+					"the redaction placeholder is reserved"))
+				return
+			}
+		case hasConfig:
+			restored, conflict := deploy.RestoreRedactedConfig(ctx.OriginModel.Kind, kind, ctx.OriginModel.Config, ctx.Model.Config)
+			if conflict != nil {
+				ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, conflict.Placeholder,
+					"enter it again to use it with a changed "+conflict.Changed))
+				return
+			}
+			ctx.Model.Config = restored
+		}
+
 		if _, hasCert := ctx.Payload["cert_id"]; hasCert && ctx.Model.CertID != 0 {
 			if _, err := query.Cert.Where(query.Cert.ID.Eq(ctx.Model.CertID)).First(); err != nil {
 				ctx.AbortWithError(err)
@@ -102,14 +159,8 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 			}
 		}
 
-		_, hasKind := ctx.Payload["kind"]
-		_, hasConfig := ctx.Payload["config"]
 		if !hasKind && !hasConfig {
 			return
-		}
-		kind := ctx.Model.Kind
-		if !hasKind {
-			kind = ctx.OriginModel.Kind
 		}
 		config := ctx.Model.Config
 		if !hasConfig {
@@ -144,7 +195,7 @@ func listDeployments(c *gin.Context) {
 // certificateTarget is a target bound to a certificate with its latest
 // outcome for that certificate.
 type certificateTarget struct {
-	Target redactedTarget `json:"target"`
+	Target targetView `json:"target"`
 	// KindName is the display name of the kind, empty when no enabled
 	// plugin offers it right now.
 	KindName string                `json:"kind_name,omitempty"`
@@ -169,7 +220,7 @@ func listCertificateTargets(c *gin.Context) {
 	list := make([]certificateTarget, 0, len(targets))
 	for _, target := range targets {
 		list = append(list, certificateTarget{
-			Target:   redactTarget(target),
+			Target:   viewOfTarget(target, true),
 			KindName: kindNames[target.Kind],
 			Last:     deploy.LatestDeployment(target.ID, certID),
 		})
@@ -183,14 +234,50 @@ type testTargetRequest struct {
 	Config map[string]string `json:"config"`
 	// CertID picks the certificate, 0 picks the first one nginx serves.
 	CertID uint64 `json:"cert_id"`
+	// TargetID names a saved target whose stored values fill the placeholders
+	// of Config, 0 when Config carries every value.
+	TargetID uint64 `json:"target_id"`
 }
 
 // testTarget runs a dry run of a target configuration: the plugin checks the
-// target without changing anything. Nothing is recorded.
+// target without changing anything. Nothing is recorded. A saved target is
+// resolved first, so a redacted form can be tested without resubmitting the
+// stored credentials.
 func testTarget(c *gin.Context) {
 	var req testTargetRequest
 	if !cosy.BindAndValid(c, &req) {
 		return
+	}
+
+	switch {
+	case req.TargetID != 0:
+		target, err := query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(req.TargetID)).First()
+		if err != nil {
+			cosy.ErrHandler(c, err)
+			return
+		}
+		if req.Config == nil {
+			if req.Kind != target.Kind {
+				cosy.ErrHandler(c, cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, "kind",
+					"it does not match the stored target"))
+				return
+			}
+			req.Config = target.Config
+			break
+		}
+		restored, conflict := deploy.RestoreRedactedConfig(target.Kind, req.Kind, target.Config, req.Config)
+		if conflict != nil {
+			cosy.ErrHandler(c, cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, conflict.Placeholder,
+				"enter it again to use it with a changed "+conflict.Changed))
+			return
+		}
+		req.Config = restored
+	default:
+		if field, ok := deploy.RedactedConfigField(req.Config); ok {
+			cosy.ErrHandler(c, cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, field,
+				"the redaction placeholder is reserved; send target_id or every value"))
+			return
+		}
 	}
 
 	if err := deploy.ValidateConfig(c.Request.Context(), req.Kind, req.Config); err != nil {

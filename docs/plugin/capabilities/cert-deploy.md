@@ -116,6 +116,25 @@ contacting the target: `-32003` with `data.field` for the first problem, `{}`
 otherwise. Nginx UI calls it before saving a target and does not save one it
 rejects.
 
+## Stored Values
+
+A target configuration is encrypted at rest, but no read returns the stored
+values. A read shows declared non-secret fields as stored; a declared secret
+field and every value the current schema does not declare (the plugin is
+disabled or uninstalled, or renamed or removed the field) read as the
+redaction placeholder `__NGINX_UI_REDACTED__`.
+
+An edit may echo those placeholders back only while the kind and every other
+value stay the same; the host then keeps the stored credentials. Any other
+change, such as a different kind or a different non-secret value, requires
+every credential to be entered again, since the host cannot tell which target
+the stored values belong to.
+
+Testing a saved target with a dry run sends the target id (`target_id`), so
+the host resolves the placeholders a redacted form carries without the client
+resubmitting the credentials. The host intentionally provides no endpoint that
+reveals a stored configuration value.
+
 ## How Nginx UI Uses It
 
 - Target kinds are offered only while the plugin is enabled and holds the

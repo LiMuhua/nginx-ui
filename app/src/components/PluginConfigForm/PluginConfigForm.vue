@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import type { ConfigurationField } from '@/api/plugin'
 import ListFieldInput from '@/components/ListFieldInput'
-import { parseConfigurationList, serializeConfigurationList } from './configFields'
+import {
+  configurationFieldControl,
+  configurationSecretDisplayValue,
+  isConfigurationValueRedacted,
+  parseConfigurationList,
+  serializeConfigurationList,
+  updateConfigurationSecretValue,
+} from './configFields'
 
 // Renders the form a plugin declares for a notify channel, a probe kind, a
 // storage backend or a deploy target.
@@ -23,6 +30,17 @@ function update(key: string, value: string | number | null | undefined) {
   else
     next[key] = String(value)
   values.value = next
+}
+
+// A redacted secret renders as a masked input whatever its declared type, so
+// the placeholder never reaches a typed control that cannot parse it.
+function controlOf(field: ConfigurationField) {
+  return configurationFieldControl(field, values.value[field.key])
+}
+
+// A blank echo keeps the stored placeholder; typing replaces it.
+function onSecret(key: string, value: string | number | null | undefined) {
+  update(key, updateConfigurationSecretValue(values.value[key], value))
 }
 
 function numberValue(key: string): number | undefined {
@@ -67,33 +85,34 @@ function onList(key: string, list: string[]) {
     :required="field.required"
   >
     <ASwitch
-      v-if="field.type === 'bool'"
+      v-if="controlOf(field) === 'bool'"
       :checked="values[field.key] === 'true'"
       @change="(checked: boolean | string | number) => onBool(field.key, checked)"
     />
     <AInputNumber
-      v-else-if="field.type === 'number'"
+      v-else-if="controlOf(field) === 'number'"
       :value="numberValue(field.key)"
       class="w-full"
       @change="(value: number | string | null) => onNumber(field.key, value)"
     />
     <ATextarea
-      v-else-if="field.type === 'textarea'"
+      v-else-if="controlOf(field) === 'textarea'"
       :value="values[field.key]"
       :rows="4"
       @update:value="(value?: string | number) => update(field.key, value)"
     />
     <ListFieldInput
-      v-else-if="field.type === 'list'"
+      v-else-if="controlOf(field) === 'list'"
       :value="parseConfigurationList(values[field.key])"
       :secret="field.secret"
       @update:value="(list: string[]) => onList(field.key, list)"
     />
     <AInputPassword
-      v-else-if="field.secret"
-      :value="values[field.key]"
+      v-else-if="controlOf(field) === 'secret'"
+      :value="configurationSecretDisplayValue(values[field.key])"
+      :placeholder="isConfigurationValueRedacted(values[field.key]) ? $gettext('Leave blank will not change anything') : undefined"
       autocomplete="new-password"
-      @update:value="(value?: string | number) => update(field.key, value)"
+      @update:value="(value?: string | number) => onSecret(field.key, value)"
     />
     <AInput
       v-else

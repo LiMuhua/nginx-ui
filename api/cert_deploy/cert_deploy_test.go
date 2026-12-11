@@ -29,6 +29,7 @@ import (
 	internaluser "github.com/0xJacky/Nginx-UI/internal/user"
 	"github.com/0xJacky/Nginx-UI/model"
 	"github.com/0xJacky/Nginx-UI/query"
+	"github.com/0xJacky/Nginx-UI/settings"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -41,9 +42,10 @@ const apiTestKind = "plugin:api-cdn"
 
 // apiSource serves apiTestKind and remembers the pushes.
 type apiSource struct {
-	mu        sync.Mutex
-	validated int
-	pushes    []bool
+	mu         sync.Mutex
+	validated  int
+	pushes     []bool
+	lastConfig map[string]string
 }
 
 func (s *apiSource) Kinds() []deploy.TargetKind {
@@ -67,6 +69,10 @@ func (s *apiSource) Push(_ context.Context, _ string, config map[string]string, 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.pushes = append(s.pushes, dryRun)
+	s.lastConfig = make(map[string]string, len(config))
+	for key, value := range config {
+		s.lastConfig[key] = value
+	}
 	if config["zone_id"] == "down" {
 		return "", errors.New("cdn is down")
 	}
@@ -80,6 +86,12 @@ func (s *apiSource) validations() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.validated
+}
+
+func (s *apiSource) pushedConfig() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lastConfig
 }
 
 var registerAPISource = sync.OnceValue(func() *apiSource {
@@ -302,4 +314,154 @@ func TestDeployEndpoints(t *testing.T) {
 	count, err := query.CertDeployment.Count()
 	require.NoError(t, err)
 	require.Equal(t, int64(3), count)
+}
+
+// TestTargetCredentialsAreRedacted covers the interactive reads and writes
+// that used to return the stored credentials in full.
+func TestTargetCredentialsAreRedacted(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	registerAPISource()
+	setupDB(t)
+
+	admin := &model.User{Model: model.Model{ID: 203}, Name: "admin", Status: true, OTPSecret: []byte("enabled")}
+	require.NoError(t, model.UseDB().Create(admin).Error)
+	session := internaluser.SetSecureSessionID(admin.ID)
+	router := newRouter(nil, admin)
+
+	recorder := request(router, http.MethodPost, "/cert_deploy_targets",
+		`{"name":"cdn","kind":"`+apiTestKind+`","config":{"zone_id":"z","api_token":"stored-token"},"enabled":true}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Contains(t, recorder.Body.String(), settings.RedactedSensitiveValue)
+	require.NotContains(t, recorder.Body.String(), "stored-token")
+	require.Contains(t, recorder.Body.String(), `"zone_id":"z"`)
+
+	var created model.CertDeployTarget
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &created))
+	require.Equal(t, settings.RedactedSensitiveValue, created.Config["api_token"])
+	path := "/cert_deploy_targets/" + strconv.FormatUint(created.ID, 10)
+
+	for _, readPath := range []string{"/cert_deploy_targets", path} {
+		recorder = request(router, http.MethodGet, readPath, "", "")
+		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+		require.Contains(t, recorder.Body.String(), settings.RedactedSensitiveValue)
+		require.NotContains(t, recorder.Body.String(), "stored-token")
+		require.Contains(t, recorder.Body.String(), `"zone_id":"z"`)
+	}
+
+	// The placeholder of a redacted read keeps the stored credential when it
+	// is echoed back with every other value unchanged.
+	recorder = request(router, http.MethodPost, path,
+		`{"config":{"zone_id":"z","api_token":"`+settings.RedactedSensitiveValue+`"}}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.NotContains(t, recorder.Body.String(), "stored-token")
+	require.Contains(t, recorder.Body.String(), settings.RedactedSensitiveValue)
+	stored, err := query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(created.ID)).First()
+	require.NoError(t, err)
+	require.Equal(t, "stored-token", stored.Config["api_token"])
+
+	// Changing another value while echoing the placeholder is refused, and
+	// nothing is written.
+	recorder = request(router, http.MethodPost, path,
+		`{"config":{"zone_id":"changed","api_token":"`+settings.RedactedSensitiveValue+`"}}`, session)
+	require.Contains(t, recorder.Body.String(), `"code":55204`)
+	require.Contains(t, recorder.Body.String(), "enter it again")
+	stored, err = query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(created.ID)).First()
+	require.NoError(t, err)
+	require.Equal(t, "z", stored.Config["zone_id"])
+	require.Equal(t, "stored-token", stored.Config["api_token"])
+
+	// A create has no stored value the placeholder could stand for.
+	recorder = request(router, http.MethodPost, "/cert_deploy_targets",
+		`{"name":"second","kind":"`+apiTestKind+`","config":{"zone_id":"z","api_token":"`+settings.RedactedSensitiveValue+`"},"enabled":true}`, session)
+	require.Contains(t, recorder.Body.String(), `"code":55204`)
+	require.Contains(t, recorder.Body.String(), "reserved")
+	count, err := query.CertDeployTarget.Count()
+	require.NoError(t, err)
+	require.Equal(t, int64(1), count)
+
+	// A stored kind the sources no longer offer and a key the current schema
+	// no longer declares both fail closed.
+	gone := &model.CertDeployTarget{Name: "gone", Kind: "plugin:gone", Config: map[string]string{"api_secret": "gone-secret", "empty": ""}}
+	legacy := &model.CertDeployTarget{Name: "legacy", Kind: apiTestKind, Config: map[string]string{
+		"zone_id": "z", "api_token": "legacy-token", "old_field": "old-secret",
+	}}
+	require.NoError(t, query.CertDeployTarget.Create(gone, legacy))
+
+	recorder = request(router, http.MethodGet, "/cert_deploy_targets/"+strconv.FormatUint(gone.ID, 10), "", "")
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.NotContains(t, recorder.Body.String(), "gone-secret")
+	require.Contains(t, recorder.Body.String(), settings.RedactedSensitiveValue)
+	require.Contains(t, recorder.Body.String(), `"empty":""`)
+
+	recorder = request(router, http.MethodGet, "/cert_deploy_targets/"+strconv.FormatUint(legacy.ID, 10), "", "")
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.NotContains(t, recorder.Body.String(), "legacy-token")
+	require.NotContains(t, recorder.Body.String(), "old-secret")
+	require.Contains(t, recorder.Body.String(), settings.RedactedSensitiveValue)
+	require.Contains(t, recorder.Body.String(), `"zone_id":"z"`)
+}
+
+// TestDryRunResolvesStoredTargetSecrets covers the dry run of a redacted form.
+func TestDryRunResolvesStoredTargetSecrets(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	source := registerAPISource()
+	setupDB(t)
+	certModel := createCert(t, "example.com")
+	certID := strconv.FormatUint(certModel.ID, 10)
+
+	target := &model.CertDeployTarget{Name: "with-token", Kind: apiTestKind, Config: map[string]string{
+		"zone_id": "z", "api_token": "stored-token",
+	}, Enabled: true}
+	require.NoError(t, query.CertDeployTarget.Create(target))
+	targetID := strconv.FormatUint(target.ID, 10)
+
+	admin := &model.User{Model: model.Model{ID: 204}, Name: "admin", Status: true, OTPSecret: []byte("enabled")}
+	require.NoError(t, model.UseDB().Create(admin).Error)
+	session := internaluser.SetSecureSessionID(admin.ID)
+	router := newRouter(nil, admin)
+
+	// A saved target plus an echoed placeholder resolves to the stored values.
+	pushes := len(source.pushes)
+	recorder := request(router, http.MethodPost, "/cert_deploy_targets/test",
+		`{"kind":"`+apiTestKind+`","target_id":`+targetID+`,"config":{"zone_id":"z","api_token":"`+
+			settings.RedactedSensitiveValue+`"},"cert_id":`+certID+`}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Contains(t, recorder.Body.String(), "would push example.com")
+	require.Equal(t, pushes+1, len(source.pushes))
+	require.Equal(t, "stored-token", source.pushedConfig()["api_token"])
+
+	// A saved target without a form value uses the stored configuration.
+	pushes = len(source.pushes)
+	recorder = request(router, http.MethodPost, "/cert_deploy_targets/test",
+		`{"kind":"`+apiTestKind+`","target_id":`+targetID+`,"cert_id":`+certID+`}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Equal(t, pushes+1, len(source.pushes))
+	require.Equal(t, "stored-token", source.pushedConfig()["api_token"])
+
+	// Without a saved target a placeholder is reserved.
+	pushes = len(source.pushes)
+	recorder = request(router, http.MethodPost, "/cert_deploy_targets/test",
+		`{"kind":"`+apiTestKind+`","config":{"api_token":"`+settings.RedactedSensitiveValue+`"}}`, session)
+	require.Contains(t, recorder.Body.String(), `"code":55204`)
+	require.Contains(t, recorder.Body.String(), "reserved")
+	require.Equal(t, pushes, len(source.pushes))
+
+	// A changed context refuses the placeholder instead of guessing.
+	recorder = request(router, http.MethodPost, "/cert_deploy_targets/test",
+		`{"kind":"`+apiTestKind+`","target_id":`+targetID+`,"config":{"zone_id":"changed","api_token":"`+
+			settings.RedactedSensitiveValue+`"}}`, session)
+	require.Contains(t, recorder.Body.String(), `"code":55204`)
+	require.Equal(t, pushes, len(source.pushes))
+
+	recorder = request(router, http.MethodPost, "/cert_deploy_targets/test",
+		`{"kind":"plugin:other","target_id":`+targetID+`,"config":{"zone_id":"z","api_token":"`+
+			settings.RedactedSensitiveValue+`"}}`, session)
+	require.Contains(t, recorder.Body.String(), `"code":55204`)
+	require.Equal(t, pushes, len(source.pushes))
+
+	// A saved target without a form value must keep its kind.
+	recorder = request(router, http.MethodPost, "/cert_deploy_targets/test",
+		`{"kind":"plugin:other","target_id":`+targetID+`}`, session)
+	require.Contains(t, recorder.Body.String(), `"code":55204`)
+	require.Equal(t, pushes, len(source.pushes))
 }

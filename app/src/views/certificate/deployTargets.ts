@@ -1,6 +1,7 @@
 import type { DeployResult, DeployTargetKind } from '@/api/cert_deploy'
 import cert from '@/api/cert'
 import { listDeployKinds } from '@/api/cert_deploy'
+import { PROTECTED_VALUE_PLACEHOLDER } from '@/api/settings'
 
 // Target kinds enabled cert.deploy plugins offer, with the form each declares.
 export const deployKinds = ref<DeployTargetKind[]>([])
@@ -34,13 +35,18 @@ export function deployKindLabel(kind?: string): string {
   return findDeployKind(kind)?.name ?? kind ?? ''
 }
 
-/** Drops the values the kind form does not declare. */
+/**
+ * Drops the values the kind form does not declare and stored-value placeholders,
+ * which the host refuses across a kind change.
+ */
 export function sanitizeDeployConfig(kind: string | undefined, config: Record<string, string> | undefined): Record<string, string> {
   const found = findDeployKind(kind)
   if (!found)
     return { ...config }
   const allowed = new Set(found.fields.map(field => field.key))
-  return Object.fromEntries(Object.entries(config ?? {}).filter(([key]) => allowed.has(key)))
+  return Object.fromEntries(
+    Object.entries(config ?? {}).filter(([key, value]) => allowed.has(key) && value !== PROTECTED_VALUE_PLACEHOLDER),
+  )
 }
 
 export interface CertificateOption {

@@ -118,6 +118,16 @@ func kindsOf(sources []Source) []TargetKind {
 	return kinds
 }
 
+// KindOf returns the kind a source serves right now, and whether one does.
+func KindOf(kind string) (TargetKind, bool) {
+	for _, offered := range Kinds() {
+		if offered.Kind == kind {
+			return offered, true
+		}
+	}
+	return TargetKind{}, false
+}
+
 // sourceFor returns the source that serves a kind right now and the kind it
 // describes.
 func sourceFor(kind string) (Source, TargetKind, error) {

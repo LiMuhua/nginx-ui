@@ -73,6 +73,7 @@ async function handleDryRun() {
       kind: target.value.kind,
       config: config.value,
       cert_id: target.value.cert_id ?? 0,
+      target_id: target.value.id ?? 0,
     })
     message.success(res.message || $gettext('Dry run successful'))
   }

@@ -50,6 +50,7 @@ func (s *fakeSource) Kinds() []TargetKind {
 	return []TargetKind{{Kind: testKind, Name: "Test CDN", Fields: []KindField{
 		{Key: "zone_id", DisplayName: "Zone ID", Required: true},
 		{Key: "tags", Type: protocol.ConfigurationFieldList, DisplayName: "Tags", Required: true},
+		{Key: "api_token", DisplayName: "API token", Secret: true},
 	}}}
 }
 
