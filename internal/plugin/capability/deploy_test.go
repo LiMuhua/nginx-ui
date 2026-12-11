@@ -53,6 +53,23 @@ func TestDeployKindsListTheOwnedCodes(t *testing.T) {
 	}
 }
 
+func TestDeployKindsFollowTheHostOrder(t *testing.T) {
+	host := newCapabilityHost()
+	host.targets = []plugin.DeployTargetEntry{
+		{PluginID: deployPluginID, Target: protocol.DeployTarget{Code: "zeta", Name: "Zeta"}},
+		{PluginID: deployPluginID, Target: protocol.DeployTarget{Code: "alpha", Name: "Alpha"}},
+		// A second plugin declaring the same code does not own it.
+		{PluginID: "io.github.other.cdn", Target: protocol.DeployTarget{Code: "zeta", Name: "Shadowed"}},
+	}
+	host.own(protocol.CapabilityCertDeploy, "zeta", deployPluginID)
+	host.own(protocol.CapabilityCertDeploy, "alpha", deployPluginID)
+
+	kinds := NewDeploySource(host).Kinds()
+	if len(kinds) != 2 || kinds[0].Kind != "plugin:zeta" || kinds[1].Kind != "plugin:alpha" {
+		t.Fatalf("kinds = %+v", kinds)
+	}
+}
+
 func TestDeployPushCallsThePlugin(t *testing.T) {
 	caller := newFakeCaller()
 	caller.results[protocol.MethodDeployPush] = protocol.DeployPushResult{Message: "bound to zone_123"}

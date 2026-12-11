@@ -36,6 +36,8 @@ outline: [2, 3]
 
 `code`、`name` 和 `configuration.fields` 的用法与[通知渠道](./notify.md#configuration-form)相同。`code` 以 `kind` 的形式传入。
 
+`deploy.targets` 按显示顺序排列：Nginx UI 按声明顺序列出一个插件的目标类型，跨插件时按插件 id 排列。
+
 ## 推送 {#pushing}
 
 ```json

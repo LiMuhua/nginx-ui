@@ -253,6 +253,8 @@ type StorageBackend struct {
 
 // ManifestDeploy is the metadata block for the cert.deploy capability.
 type ManifestDeploy struct {
+	// Targets are in display order: the host keeps this order within a
+	// plugin and lists plugins by plugin id.
 	Targets []DeployTarget `json:"targets"`
 }
 

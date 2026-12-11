@@ -45,6 +45,9 @@ request `network`.
 [notification channels](./notify.md#configuration-form). The `code` arrives as
 `kind`.
 
+`deploy.targets` is in display order: Nginx UI lists one plugin's target kinds
+in the order they are declared, and across plugins by plugin id.
+
 ## Pushing
 
 ```json

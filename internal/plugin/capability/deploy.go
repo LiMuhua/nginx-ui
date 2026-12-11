@@ -52,7 +52,7 @@ type deploySource struct {
 }
 
 // Kinds lists every target kind once, served by the plugin that owns its
-// code.
+// code, in the display order the host lists its deploy targets.
 func (s *deploySource) Kinds() []deploy.TargetKind {
 	entries := s.host.DeployTargets()
 	kinds := make([]deploy.TargetKind, 0, len(entries))

@@ -124,7 +124,8 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 	})
 }
 
-// listKinds returns the target kinds enabled cert.deploy plugins offer.
+// listKinds returns the target kinds enabled cert.deploy plugins offer, in
+// display order. Clients must render the list as returned.
 func listKinds(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"data": deploy.Kinds()})
 }
