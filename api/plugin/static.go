@@ -10,6 +10,13 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// pageSandboxCSP isolates a static page from the host origin. It is sent with
+// the page itself, so opening the HTML file directly is sandboxed as well as
+// embedding it in the host frame. `allow-scripts` keeps zero-build pages
+// working; the opaque origin cannot reach host storage, cookies or the REST
+// API.
+const pageSandboxCSP = "sandbox allow-scripts"
+
 // ServeWebapp serves the browser bundle of an enabled plugin.
 func ServeWebapp(c *gin.Context) {
 	serveStatic(c, "webapp")
@@ -81,6 +88,9 @@ func serveStatic(c *gin.Context, kind string) {
 	// Browsers revalidate on every load, so an upgraded plugin shows up
 	// without a host restart. ServeContent answers with 304 from the mtime.
 	c.Header("Cache-Control", "no-cache")
+	if kind == "pages" {
+		c.Header("Content-Security-Policy", pageSandboxCSP)
+	}
 	// ServeFile would redirect a request for index.html to its directory,
 	// which has no route, so the content is served directly.
 	http.ServeContent(c.Writer, c.Request, info.Name(), info.ModTime(), file)

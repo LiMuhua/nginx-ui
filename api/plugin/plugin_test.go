@@ -268,6 +268,7 @@ func TestServeWebappServesOnlyFilesInsideThePlugin(t *testing.T) {
 	ServeWebapp(c)
 	assert.Equal(t, http.StatusOK, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), "export default")
+	assert.Empty(t, recorder.Header().Get("Content-Security-Policy"))
 
 	// Traversal out of the served directory is refused.
 	c, recorder = newContext(http.MethodGet, "/plugins/official.alpha/webapp/x", nil,
@@ -362,6 +363,7 @@ func TestServePageServesIndexHTML(t *testing.T) {
 		assert.Empty(t, recorder.Header().Get("Location"), target)
 		assert.Equal(t, want, recorder.Body.String(), target)
 		assert.Contains(t, recorder.Header().Get("Content-Type"), "text/html", target)
+		assert.Equal(t, "sandbox allow-scripts", recorder.Header().Get("Content-Security-Policy"), target)
 	}
 }
 

@@ -99,7 +99,7 @@ registerPlugin('io.github.example.myplugin', defineNginxUIPlugin({
 | `http` | 存取外掛自己的 [HTTP 介面](./http.md)的 HTTP 用戶端，基礎路徑為 `./api/plugins/<外掛 ID>/http`。回傳完整的回應。 |
 | `wsUrl(path)` | 連線到外掛 HTTP 介面下 `path` 的 WebSocket 網址，包含 Nginx UI 接受連線所需的資訊。選用。 |
 | `loadChunk(name)` | 載入已宣告的[分塊](#chunks)。選用。 |
-| `coreHttp` | Nginx UI REST API 的用戶端，回傳回應本文。需要已核准的 `core_api` 權限：沒有該權限時，每次呼叫都會被拒絕，參見[瀏覽器中的權限](./permissions.md#permissions-in-the-browser)。這項檢查只是讓守規矩的瀏覽器套件遵守自己的宣告，並不是安全邊界。靜態頁面將使用獨立的沙箱橋接，參見[靜態頁面](./pages.md)。 |
+| `coreHttp` | Nginx UI REST API 的用戶端，回傳回應本文。需要已核准的 `core_api` 權限：沒有該權限時，每次呼叫都會被拒絕，參見[瀏覽器中的權限](./permissions.md#permissions-in-the-browser)。這項檢查只是讓守規矩的瀏覽器套件遵守自己的宣告，並不是安全邊界。靜態頁面則是隔離的：它們執行在沙箱框架中，並使用[頁面橋接](./pages.md#calling-the-plugin)。 |
 | `manifest` | 外掛的清單。 |
 | `host` | 唯讀的 `{ theme, locale, nodeId, username }`。 |
 

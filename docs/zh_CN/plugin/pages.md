@@ -4,7 +4,7 @@ outline: [2, 3]
 
 # 静态页面
 
-插件无需编写浏览器包，也可以显示普通的 HTML 页面。每个页面在 Nginx UI 中都有一个路由，并在同源的框架中显示。
+插件无需编写浏览器包，也可以显示普通的 HTML 页面。每个页面在 Nginx UI 中都有一个路由，并在沙箱框架中显示。
 
 ```json [plugin.json]
 "webapp": {
@@ -22,29 +22,113 @@ outline: [2, 3]
 
 一个插件可以同时使用页面和浏览器包。
 
-## 与 Nginx UI 通信 {#talking-to-nginx-ui}
+## 沙箱 {#sandbox}
 
-页面通过 `postMessage` 向 Nginx UI 请求所需内容，目标始终是自己的源：
+静态页面运行在带有 `sandbox="allow-scripts"` 的框架中，静态路由也会随 HTML 文件发送 `Content-Security-Policy: sandbox allow-scripts`。因此无论页面嵌入 Nginx UI，还是直接打开 HTML 文件，它都拥有不透明来源（opaque origin）：
+
+- 它无法读取 Nginx UI 的存储、Cookie 或 DOM；
+- 它无法使用已登录的会话调用 Nginx UI 的 REST API；
+- 它无法访问其他插件，只能访问拥有该页面的插件自己的 HTTP 接口。
+
+`allow-scripts` 让脚本可以运行；`allow-same-origin` 永远不会被授予，因此页面无法自行解除沙箱。唯一的出路是下面的消息桥接，而且只有在插件已加载时 Nginx UI 才会应答。
+
+## 主题 {#theme}
+
+页面向父窗口请求当前主题，并以目标来源 `*` 发送消息，因为页面自身的来源是不透明的：
 
 ```js
-parent.postMessage({ type: 'nginx-ui:token' }, location.origin)
-parent.postMessage({ type: 'nginx-ui:theme' }, location.origin)
+parent.postMessage({ type: 'nginx-ui:theme' }, '*')
 
 window.addEventListener('message', (event) => {
-  if (event.origin !== location.origin)
+  if (event.source !== parent || event.data?.type !== 'nginx-ui:theme')
     return
-  if (event.data?.type === 'nginx-ui:token')
-    token = event.data.token
-  if (event.data?.type === 'nginx-ui:theme')
-    document.documentElement.dataset.theme = event.data.theme
+  document.documentElement.dataset.theme = event.data.theme
 })
 ```
 
-| 消息 | 回复 |
-| --- | --- |
-| `nginx-ui:token` | `{ type: 'nginx-ui:token', token }`，当前的身份验证令牌，用于调用 Nginx UI API 或插件的 HTTP 接口。 |
-| `nginx-ui:theme` | `{ type: 'nginx-ui:theme', theme }`，值为 `light` 或 `dark`。 |
+回复为 `{ type: 'nginx-ui:theme', theme }`，其中 `theme` 为 `light` 或 `dark`。主题变化时，Nginx UI 也会主动发送主题消息。不要假定回复会立即到达，或只到达一次。回复的来源是 `null`；请改为比较 `event.source` 与 `parent`。
 
-主题变化时，Nginx UI 也会主动发送主题消息。不要假定回复会立即到达，或只到达一次。
+## 调用插件 {#calling-the-plugin}
 
-[@nginxui/plugin-sdk](https://github.com/nginxui/plugin-sdk-web) 包为这些消息提供了一个小型辅助工具。
+页面通过 `nginx-ui:http` 消息调用自己所属插件的 HTTP 接口。宿主会添加身份验证、节点和安全会话请求头并转发请求，因此页面自身从不持有凭据。
+
+```html
+<!doctype html>
+<html>
+<body>
+<pre id="status">loading</pre>
+<script>
+  let nextId = 0
+
+  function callPlugin(method, path, body) {
+    const id = ++nextId
+    return new Promise((resolve, reject) => {
+      function onMessage(event) {
+        if (event.source !== parent || event.data?.type !== 'nginx-ui:http' || event.data.id !== id)
+          return
+        window.removeEventListener('message', onMessage)
+        if (event.data.ok)
+          resolve(event.data)
+        else
+          reject(new Error(event.data.error))
+      }
+      window.addEventListener('message', onMessage)
+      parent.postMessage({ type: 'nginx-ui:http', id, method, path, body }, '*')
+    })
+  }
+
+  parent.postMessage({ type: 'nginx-ui:theme' }, '*')
+  window.addEventListener('message', (event) => {
+    if (event.source === parent && event.data?.type === 'nginx-ui:theme')
+      document.documentElement.dataset.theme = event.data.theme
+  })
+
+  callPlugin('GET', '/status?verbose=1')
+    .then((reply) => {
+      document.getElementById('status').textContent = JSON.stringify(reply.data)
+    })
+    .catch((error) => {
+      document.getElementById('status').textContent = error.message
+    })
+</script>
+</body>
+</html>
+```
+
+### 请求
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `type` | string | 必须正好是 `nginx-ui:http`。 |
+| `id` | string 或 number | 关联 ID，最多 64 个字符，会在回复中原样返回。 |
+| `method` | string | `GET`、`HEAD`、`POST`、`PUT`、`PATCH` 或 `DELETE`，必须大写。 |
+| `path` | string | 插件 HTTP 接口下的路径，规则见下文。 |
+| `body` | 任意 JSON 值 | 可选的请求体。 |
+
+### 回复
+
+| 字段 | 类型 | 含义 |
+| --- | --- | --- |
+| `type` | string | `nginx-ui:http`。 |
+| `id` | string 或 number | 请求的 ID。 |
+| `ok` | boolean | 接口以 2xx 状态应答时为 `true`。 |
+| `status` | number | 响应的 HTTP 状态；未收到响应时为 `undefined`。 |
+| `data` | JSON 或文本 | 接口的响应体；`ok` 为 `false` 时为错误响应体；没有内容时为 `undefined`。 |
+| `error` | string | 调用失败的原因，`ok` 为 `false` 时存在。 |
+
+插件未加载、路径被拒绝或请求失败时，宿主回复 `ok: false`。请通过 `id` 关联回复：页面可能同时有多个调用，插件也可能以任意顺序应答。
+
+### 路径与方法规则
+
+- 路径必须是字符串，最多 2048 个字符。
+- 路径以正好一个 `/` 开头，可以包含查询字符串。单独的 `/` 指向插件接口的根。
+- 路径不能包含反斜杠、控制字符或 `//`。
+- 路径解析在 `/api/plugins/<插件 ID>/http/` 之下；`..` 片段永远无法离开该前缀，宿主会拒绝这样的请求。
+- 只接受上面列出的方法，且必须大写。
+- 请求头由宿主设置。页面无法设置自定义请求头，请求体和响应体必须是 JSON 或文本，不支持二进制内容。
+
+页面无法访问其他插件或 Nginx UI 的 REST API。被宿主拒绝的调用不会转发到任何地方。
+
+## 从令牌消息迁移 {#migration-from-the-token-message}
+
+旧版本的桥接会用 `nginx-ui:token` 返回已登录的会话令牌。该消息已被移除：Nginx UI 只记录一条警告，不再发送任何内容。以前使用该令牌调用插件 HTTP 接口的页面，请改用 `nginx-ui:http`；以前用它调用 Nginx UI REST API 的页面，需要改由插件自己的 HTTP 接口提供所需数据。

@@ -89,8 +89,9 @@ approved `core_api` permission rejects, and `window.NginxUI.shared.http` no
 longer exists. Declare `core_api` if the bundle needs the REST API and use
 `registry.coreHttp`. The check keeps honest bundles to what they declared;
 it is not a security boundary, because a bundle runs in the page and can
-send its own requests. Static pages will get their own sandboxed bridge
-instead, see [Static Pages](./pages.md).
+send its own requests. Static pages are different: they run in a sandboxed
+frame with an opaque origin, cannot call the REST API, and reach their plugin
+through [the page bridge](./pages.md#calling-the-plugin).
 :::
 
 ### Sensitive Permissions

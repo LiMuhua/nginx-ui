@@ -53,7 +53,7 @@ Nginx UI 在插件进程一侧执行权限检查，每一次宿主调用都会�
 因此 `core_api` 权限的作用是让守规矩的浏览器包只做它声明过的事，并告诉安装插件的人它的浏览器包会调用 REST API；它不是安全边界。调用 REST API 的浏览器包应声明 `core_api`，并且只通过 `registry.coreHttp` 调用，绝不绕过它。评估带浏览器包的插件时，请像评估它的进程一样，看它由谁发布。
 
 ::: warning 强制执行
-强制执行已开启：没有已批准 `core_api` 权限的插件，每次通过 `registry.coreHttp` 发起的调用都会被拒绝，`window.NginxUI.shared.http` 也不再存在。如果浏览器包需要调用 REST API，请声明 `core_api` 并使用 `registry.coreHttp`。这一检查只是让守规矩的浏览器包遵守自己的声明，并不是安全边界，因为浏览器包运行在页面中，可以自行发送请求。静态页面将使用单独的沙箱桥接，参见[静态页面](./pages.md)。
+强制执行已开启：没有已批准 `core_api` 权限的插件，每次通过 `registry.coreHttp` 发起的调用都会被拒绝，`window.NginxUI.shared.http` 也不再存在。如果浏览器包需要调用 REST API，请声明 `core_api` 并使用 `registry.coreHttp`。这一检查只是让守规矩的浏览器包遵守自己的声明，并不是安全边界，因为浏览器包运行在页面中，可以自行发送请求。静态页面则不同：它们运行在具有不透明来源的沙箱框架中，无法调用 REST API，只能通过[页面桥接](./pages.md#calling-the-plugin)访问所属插件。
 :::
 
 ### 敏感权限 {#sensitive-permissions}

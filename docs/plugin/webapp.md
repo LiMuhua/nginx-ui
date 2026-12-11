@@ -123,7 +123,7 @@ Expect `setup` to run more than once and reset any module level state in it.
 | `http` | HTTP client for the plugin's own [HTTP endpoints](./http.md), based at `./api/plugins/<plugin id>/http`. Resolves with the full response. |
 | `wsUrl(path)` | The URL of a WebSocket to `path` under the plugin's HTTP endpoints, with what Nginx UI needs to accept it. Optional. |
 | `loadChunk(name)` | Loads a declared [chunk](#chunks). Optional. |
-| `coreHttp` | Client for the Nginx UI REST API. Resolves with the response body. Requires the approved `core_api` permission: every call without it rejects, see [Permissions in the Browser](./permissions.md#permissions-in-the-browser). The check keeps honest bundles to their declarations; it is not a security boundary. Static pages will get their own sandboxed bridge instead, see [Static Pages](./pages.md). |
+| `coreHttp` | Client for the Nginx UI REST API. Resolves with the response body. Requires the approved `core_api` permission: every call without it rejects, see [Permissions in the Browser](./permissions.md#permissions-in-the-browser). The check keeps honest bundles to their declarations; it is not a security boundary. Static pages are isolated instead: they run in a sandboxed frame and use [the page bridge](./pages.md#calling-the-plugin). |
 | `manifest` | The plugin's manifest. |
 | `host` | Read-only `{ theme, locale, nodeId, username }`. |
 

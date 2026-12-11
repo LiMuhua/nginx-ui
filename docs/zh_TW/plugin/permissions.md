@@ -53,7 +53,7 @@ Nginx UI 在外掛進程一側執行權限檢查，每一次宿主呼叫都會�
 因此 `core_api` 權限的作用是讓守規矩的瀏覽器套件只做它宣告過的事，並告訴安裝外掛的人它的瀏覽器套件會呼叫 REST API；它不是安全邊界。呼叫 REST API 的瀏覽器套件應宣告 `core_api`，並且只透過 `registry.coreHttp` 呼叫，絕不繞過它。評估帶有瀏覽器套件的外掛時，請像評估它的進程一樣，看它由誰發布。
 
 ::: warning 強制執行
-強制執行已開啟：沒有已核准 `core_api` 權限的外掛，每次透過 `registry.coreHttp` 發出的呼叫都會被拒絕，`window.NginxUI.shared.http` 也不再存在。如果瀏覽器套件需要呼叫 REST API，請宣告 `core_api` 並使用 `registry.coreHttp`。這項檢查只是讓守規矩的瀏覽器套件遵守自己的宣告，並不是安全邊界，因為瀏覽器套件執行在頁面中，可以自行發送請求。靜態頁面將使用獨立的沙箱橋接，參見[靜態頁面](./pages.md)。
+強制執行已開啟：沒有已核准 `core_api` 權限的外掛，每次透過 `registry.coreHttp` 發出的呼叫都會被拒絕，`window.NginxUI.shared.http` 也不再存在。如果瀏覽器套件需要呼叫 REST API，請宣告 `core_api` 並使用 `registry.coreHttp`。這項檢查只是讓守規矩的瀏覽器套件遵守自己的宣告，並不是安全邊界，因為瀏覽器套件執行在頁面中，可以自行發送請求。靜態頁面則不同：它們執行在具有非透明來源的沙箱框架中，無法呼叫 REST API，只能透過[頁面橋接](./pages.md#calling-the-plugin)存取所屬外掛。
 :::
 
 ### 敏感權限 {#sensitive-permissions}
