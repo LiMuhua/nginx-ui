@@ -6,6 +6,23 @@ type DeployValidateParams struct {
 	Kind string `json:"kind"`
 	// Config holds the field values the user filled in, keyed by field key.
 	Config map[string]string `json:"config"`
+	// Certificate describes the certificate the target serves. It is absent
+	// when the target serves all certificates, when the host cannot read the
+	// certificate, or when an older host calls.
+	Certificate *DeployCertificateContext `json:"certificate,omitempty"`
+}
+
+// DeployCertificateContext describes the certificate a target serves, without
+// its private key, so deploy.validate can check the configuration against it.
+type DeployCertificateContext struct {
+	// Name is the name of the certificate in the host.
+	Name string `json:"name,omitempty"`
+	// Domains lists the domains and IP addresses the certificate covers.
+	Domains []string `json:"domains,omitempty"`
+	// CertificatePEM is the leaf certificate.
+	CertificatePEM string `json:"certificate_pem,omitempty"`
+	// NotAfter is the expiry of the leaf as an RFC 3339 timestamp.
+	NotAfter string `json:"not_after,omitempty"`
 }
 
 // DeployPushParams is the payload of deploy.push.

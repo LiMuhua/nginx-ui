@@ -55,9 +55,10 @@ type Source interface {
 	// Kinds lists the target kinds the source serves right now, in display
 	// order.
 	Kinds() []TargetKind
-	// Validate checks a configuration without contacting the target. It
-	// returns nil when it has no opinion.
-	Validate(ctx context.Context, kind string, config map[string]string) error
+	// Validate checks a configuration without contacting the target, against
+	// the certificate the target serves when cert is not nil. It returns nil
+	// when it has no opinion.
+	Validate(ctx context.Context, kind string, config map[string]string, cert *CertificateContext) error
 	// Push pushes a certificate to a target and returns what the target
 	// reported. A dry run changes nothing.
 	Push(ctx context.Context, kind string, config map[string]string, cert Certificate, dryRun bool) (string, error)
@@ -141,10 +142,16 @@ func sourceFor(kind string) (Source, TargetKind, error) {
 	return nil, TargetKind{}, cosy.WrapErrorWithParams(plugin.ErrDeployKindUnavailable, kind)
 }
 
+// IsServed reports whether a source serves kind right now.
+func IsServed(kind string) bool {
+	_, _, err := sourceFor(kind)
+	return err == nil
+}
+
 // ValidateConfig checks a target configuration before it is stored: the kind
 // is served, every required field is filled in, and the source accepts the
-// values.
-func ValidateConfig(ctx context.Context, kind string, config map[string]string) error {
+// values against cert, when it is not nil.
+func ValidateConfig(ctx context.Context, kind string, config map[string]string, cert *CertificateContext) error {
 	if !IsValidKind(kind) {
 		return cosy.WrapErrorWithParams(plugin.ErrDeployKindUnavailable, kind)
 	}
@@ -157,7 +164,7 @@ func ValidateConfig(ctx context.Context, kind string, config map[string]string) 
 			return cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, field.Key, "it is required")
 		}
 	}
-	return source.Validate(ctx, kind, config)
+	return source.Validate(ctx, kind, config, cert)
 }
 
 // Push pushes a certificate to a target of a kind through the source that

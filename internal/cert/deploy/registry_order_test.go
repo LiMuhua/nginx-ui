@@ -10,7 +10,9 @@ type kindListSource []TargetKind
 
 func (s kindListSource) Kinds() []TargetKind { return s }
 
-func (kindListSource) Validate(context.Context, string, map[string]string) error { return nil }
+func (kindListSource) Validate(context.Context, string, map[string]string, *CertificateContext) error {
+	return nil
+}
 
 func (kindListSource) Push(context.Context, string, map[string]string, Certificate, bool) (string, error) {
 	return "", nil
