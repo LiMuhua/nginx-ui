@@ -47,14 +47,18 @@ const (
 
 // apiSource serves the API test kinds and remembers the pushes.
 type apiSource struct {
-	mu         sync.Mutex
+	mu sync.Mutex
+	// kinds replaces the default kinds while a test simulates a plugin
+	// update; nil serves the default form.
+	kinds      []deploy.TargetKind
 	validated  int
 	pushes     []bool
 	lastConfig map[string]string
 	lastCert   *deploy.CertificateContext
 }
 
-func (s *apiSource) Kinds() []deploy.TargetKind {
+// defaultAPITestKinds is the form the API tests start from.
+func defaultAPITestKinds() []deploy.TargetKind {
 	return []deploy.TargetKind{
 		{Kind: apiTestKind, Name: "API CDN", PluginID: "io.github.example.cdn", Fields: []deploy.KindField{
 			{Key: "zone_id", DisplayName: "Zone ID", Required: true},
@@ -66,6 +70,23 @@ func (s *apiSource) Kinds() []deploy.TargetKind {
 			{Key: "api_token", DisplayName: "API token", Secret: true},
 		}},
 	}
+}
+
+func (s *apiSource) Kinds() []deploy.TargetKind {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kinds := s.kinds
+	if kinds == nil {
+		kinds = defaultAPITestKinds()
+	}
+	return append([]deploy.TargetKind(nil), kinds...)
+}
+
+// setKinds overrides the offered kinds, nil restores the default form.
+func (s *apiSource) setKinds(kinds []deploy.TargetKind) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.kinds = kinds
 }
 
 func (s *apiSource) Validate(_ context.Context, _ string, config map[string]string, cert *deploy.CertificateContext) error {
@@ -487,8 +508,9 @@ func TestTargetCredentialsAreRedacted(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(1), count)
 
-	// A stored kind the sources no longer offer and a key the current schema
-	// no longer declares both fail closed.
+	// A stored kind the sources no longer offer, a key the current schema no
+	// longer declares and a row saved before fingerprints existed all fail
+	// closed.
 	gone := &model.CertDeployTarget{Name: "gone", Kind: "plugin:gone", Config: map[string]string{"api_secret": "gone-secret", "empty": ""}}
 	legacy := &model.CertDeployTarget{Name: "legacy", Kind: apiTestKind, Config: map[string]string{
 		"zone_id": "z", "api_token": "legacy-token", "old_field": "old-secret",
@@ -506,7 +528,9 @@ func TestTargetCredentialsAreRedacted(t *testing.T) {
 	require.NotContains(t, recorder.Body.String(), "legacy-token")
 	require.NotContains(t, recorder.Body.String(), "old-secret")
 	require.Contains(t, recorder.Body.String(), settings.RedactedSensitiveValue)
-	require.Contains(t, recorder.Body.String(), `"zone_id":"z"`)
+	// A row saved before fingerprints existed hides every value, non-secret
+	// ones included, until every value is entered again.
+	require.Contains(t, recorder.Body.String(), `"zone_id":"`+settings.RedactedSensitiveValue+`"`)
 }
 
 // TestDryRunResolvesStoredTargetSecrets covers the dry run of a redacted form.
@@ -623,4 +647,148 @@ func TestKindChangeRequiresNewValues(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, altTestKind, stored.Kind)
 	require.Equal(t, map[string]string{"zone_id": "z2", "api_token": newToken}, stored.Config)
+}
+
+// TestTargetSchemaFingerprintRedactsOnFormChange covers a plugin update that
+// changes the target form: a value that used to be readable must not become
+// readable again just because a field stopped being declared secret.
+func TestTargetSchemaFingerprintRedactsOnFormChange(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	source := registerAPISource()
+	source.setKinds(nil)
+	t.Cleanup(func() { source.setKinds(nil) })
+	setupDB(t)
+
+	// The test form adds an optional value so an empty stored value stays
+	// visible through a full redaction.
+	baseKinds := []deploy.TargetKind{
+		{Kind: apiTestKind, Name: "API CDN", PluginID: "io.github.example.cdn", Fields: []deploy.KindField{
+			{Key: "zone_id", DisplayName: "Zone ID", Required: true},
+			{Key: "cdn_domain", DisplayName: "CDN domain"},
+			{Key: "api_token", DisplayName: "API token", Secret: true},
+			{Key: "cdn_region", DisplayName: "CDN region"},
+		}},
+	}
+	driftedKinds := []deploy.TargetKind{
+		{Kind: apiTestKind, Name: "API CDN", PluginID: "io.github.example.cdn", Fields: []deploy.KindField{
+			{Key: "zone_id", DisplayName: "Zone ID", Required: true},
+			{Key: "cdn_domain", DisplayName: "CDN domain", Secret: true},
+			{Key: "api_token", DisplayName: "API token", Secret: true},
+			{Key: "cdn_region", DisplayName: "CDN region"},
+		}},
+	}
+	source.setKinds(baseKinds)
+	baseSchema := deploy.ConfigSchemaFingerprint(apiTestKind)
+
+	admin := &model.User{Model: model.Model{ID: 207}, Name: "admin", Status: true, OTPSecret: []byte("enabled")}
+	require.NoError(t, model.UseDB().Create(admin).Error)
+	session := internaluser.SetSecureSessionID(admin.ID)
+	router := newRouter(nil, admin)
+
+	recorder := request(router, http.MethodPost, "/cert_deploy_targets",
+		`{"name":"cdn","kind":"`+apiTestKind+`","config":{"zone_id":"z","cdn_domain":"cdn.example.com","api_token":"stored-token","cdn_region":""},"enabled":true}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	var created model.CertDeployTarget
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &created))
+	path := "/cert_deploy_targets/" + strconv.FormatUint(created.ID, 10)
+
+	stored, err := query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(created.ID)).First()
+	require.NoError(t, err)
+	assert.Equal(t, baseSchema, stored.ConfigSchema,
+		"a create records the form of the saved values")
+
+	// While the form is unchanged, only the declared secret is hidden.
+	view := func(targetPath string) model.CertDeployTarget {
+		t.Helper()
+		recorder := request(router, http.MethodGet, targetPath, "", "")
+		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+		var target model.CertDeployTarget
+		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &target))
+		return target
+	}
+	got := view(path)
+	assert.Equal(t, "z", got.Config["zone_id"])
+	assert.Equal(t, "cdn.example.com", got.Config["cdn_domain"])
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["api_token"])
+	assert.Equal(t, "", got.Config["cdn_region"])
+
+	// A plugin update that makes a non-secret field secret changes the form.
+	source.setKinds(driftedKinds)
+	driftedSchema := deploy.ConfigSchemaFingerprint(apiTestKind)
+	got = view(path)
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["zone_id"])
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["cdn_domain"],
+		"a formerly non-secret value hides too")
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["api_token"])
+	assert.Equal(t, "", got.Config["cdn_region"], "empty values stay visible")
+
+	// Echoing the placeholders cannot restore the stored values against a
+	// changed form, and writes nothing.
+	recorder = request(router, http.MethodPost, path,
+		`{"config":{"zone_id":"`+settings.RedactedSensitiveValue+`","cdn_domain":"`+settings.RedactedSensitiveValue+`","api_token":"`+
+			settings.RedactedSensitiveValue+`","cdn_region":""}}`, session)
+	require.NotEqual(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Contains(t, recorder.Body.String(), `"code":55204`)
+	require.Contains(t, recorder.Body.String(), "form changed")
+	stored, err = query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(created.ID)).First()
+	require.NoError(t, err)
+	assert.Equal(t, baseSchema, stored.ConfigSchema)
+	assert.Equal(t, "stored-token", stored.Config["api_token"])
+	assert.Equal(t, "cdn.example.com", stored.Config["cdn_domain"])
+
+	// An enabled-only change does not bless the changed form.
+	recorder = request(router, http.MethodPost, path, `{"enabled":false}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	stored, err = query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(created.ID)).First()
+	require.NoError(t, err)
+	assert.Equal(t, baseSchema, stored.ConfigSchema)
+	got = view(path)
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["cdn_domain"])
+
+	// Entering every value again accepts the new form and records it.
+	recorder = request(router, http.MethodPost, path,
+		`{"config":{"zone_id":"z2","cdn_domain":"cdn.example.com","api_token":"new-token","cdn_region":""}}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	stored, err = query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(created.ID)).First()
+	require.NoError(t, err)
+	assert.Equal(t, driftedSchema, stored.ConfigSchema)
+	assert.Equal(t, "new-token", stored.Config["api_token"])
+	got = view(path)
+	assert.Equal(t, "z2", got.Config["zone_id"])
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["cdn_domain"])
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["api_token"])
+	assert.Equal(t, "", got.Config["cdn_region"])
+
+	// A row saved before fingerprints existed hides every value until every
+	// value is entered again.
+	legacy := &model.CertDeployTarget{Name: "legacy", Kind: apiTestKind, Config: map[string]string{
+		"zone_id": "legacy-zone", "cdn_domain": "legacy.example.com", "api_token": "legacy-token", "cdn_region": "",
+	}}
+	require.NoError(t, query.CertDeployTarget.Create(legacy))
+	legacyPath := "/cert_deploy_targets/" + strconv.FormatUint(legacy.ID, 10)
+	got = view(legacyPath)
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["zone_id"])
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["cdn_domain"])
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["api_token"])
+	assert.Equal(t, "", got.Config["cdn_region"])
+
+	recorder = request(router, http.MethodPost, legacyPath,
+		`{"config":{"zone_id":"`+settings.RedactedSensitiveValue+`","cdn_domain":"`+settings.RedactedSensitiveValue+`","api_token":"`+
+			settings.RedactedSensitiveValue+`","cdn_region":""}}`, session)
+	require.NotEqual(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.Contains(t, recorder.Body.String(), "form changed")
+	stored, err = query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(legacy.ID)).First()
+	require.NoError(t, err)
+	assert.Empty(t, stored.ConfigSchema)
+
+	recorder = request(router, http.MethodPost, legacyPath,
+		`{"config":{"zone_id":"legacy-zone","cdn_domain":"legacy.example.com","api_token":"legacy-token","cdn_region":""}}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	stored, err = query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(legacy.ID)).First()
+	require.NoError(t, err)
+	assert.Equal(t, driftedSchema, stored.ConfigSchema)
+	got = view(legacyPath)
+	assert.Equal(t, "legacy-zone", got.Config["zone_id"])
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["cdn_domain"])
+	assert.Equal(t, settings.RedactedSensitiveValue, got.Config["api_token"])
 }

@@ -1,9 +1,11 @@
 package deploy
 
 import (
+	"context"
 	"sync"
 	"testing"
 
+	"github.com/0xJacky/Nginx-UI/model"
 	"github.com/0xJacky/Nginx-UI/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -261,4 +263,166 @@ func TestRestoreRedactedConfig(t *testing.T) {
 			assert.Equal(t, &ConfigRestoreConflict{Placeholder: "zone_id", Changed: "api_token"}, conflict)
 		}
 	})
+}
+
+// fingerprintKind is served by a source a test can redefine.
+const fingerprintKind = "plugin:test-fingerprint"
+
+// schemaSource serves one target kind whose form a test can change.
+type schemaSource struct {
+	mu   sync.Mutex
+	kind TargetKind
+}
+
+func (s *schemaSource) Kinds() []TargetKind {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return []TargetKind{s.kind}
+}
+
+func (*schemaSource) Validate(context.Context, string, map[string]string, *CertificateContext) error {
+	return nil
+}
+
+func (*schemaSource) Push(context.Context, string, map[string]string, Certificate, bool) (string, error) {
+	return "", nil
+}
+
+func (s *schemaSource) setKind(kind TargetKind) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.kind = kind
+}
+
+var registerSchemaSource = sync.OnceValue(func() *schemaSource {
+	source := &schemaSource{kind: TargetKind{
+		Kind:     fingerprintKind,
+		Name:     "Fingerprint",
+		PluginID: "io.example.fingerprint",
+		Fields: []KindField{
+			{Key: "zone_id"},
+			{Key: "api_token", Type: "textarea", Secret: true},
+		},
+	}}
+	RegisterSource(source)
+	return source
+})
+
+func TestConfigSchemaFingerprint(t *testing.T) {
+	source := registerSchemaSource()
+	base := source.kind
+	t.Cleanup(func() { source.setKind(base) })
+
+	first := ConfigSchemaFingerprint(fingerprintKind)
+	require.Len(t, first, 64)
+	assert.Equal(t, first, ConfigSchemaFingerprint(fingerprintKind))
+	assert.Empty(t, ConfigSchemaFingerprint("plugin:not-served"))
+
+	changed := map[string]TargetKind{
+		"a secret flag flips": {
+			Kind:     fingerprintKind,
+			PluginID: base.PluginID,
+			Fields: []KindField{
+				{Key: "zone_id"},
+				{Key: "api_token", Type: "textarea"},
+			},
+		},
+		"a field is added": {
+			Kind:     fingerprintKind,
+			PluginID: base.PluginID,
+			Fields: []KindField{
+				{Key: "zone_id"},
+				{Key: "api_token", Type: "textarea", Secret: true},
+				{Key: "region"},
+			},
+		},
+		"a field is removed": {
+			Kind:     fingerprintKind,
+			PluginID: base.PluginID,
+			Fields: []KindField{
+				{Key: "zone_id"},
+			},
+		},
+		"a field is retyped": {
+			Kind:     fingerprintKind,
+			PluginID: base.PluginID,
+			Fields: []KindField{
+				{Key: "zone_id"},
+				{Key: "api_token", Secret: true},
+			},
+		},
+		"another plugin serves the kind": {
+			Kind:     fingerprintKind,
+			PluginID: "io.example.other",
+			Fields: []KindField{
+				{Key: "zone_id"},
+				{Key: "api_token", Type: "textarea", Secret: true},
+			},
+		},
+	}
+
+	for name, kind := range changed {
+		t.Run(name, func(t *testing.T) {
+			source.setKind(kind)
+			assert.NotEqual(t, first, ConfigSchemaFingerprint(fingerprintKind))
+		})
+	}
+}
+
+func TestRedactTargetConfig(t *testing.T) {
+	registerFakeSource()
+	sentinel := settings.RedactedSensitiveValue
+	schema := ConfigSchemaFingerprint(testKind)
+	require.NotEmpty(t, schema)
+
+	tests := []struct {
+		name   string
+		target *model.CertDeployTarget
+		want   map[string]string
+	}{
+		{
+			name:   "nil target stays nil",
+			target: nil,
+			want:   nil,
+		},
+		{
+			name:   "nil config stays nil",
+			target: &model.CertDeployTarget{Kind: testKind, ConfigSchema: schema},
+			want:   nil,
+		},
+		{
+			name: "a matching fingerprint redacts only declared secrets",
+			target: &model.CertDeployTarget{Kind: testKind, ConfigSchema: schema, Config: map[string]string{
+				"zone_id": "z", "api_token": "tok",
+			}},
+			want: map[string]string{"zone_id": "z", "api_token": sentinel},
+		},
+		{
+			name: "an empty fingerprint hides every non-empty value",
+			target: &model.CertDeployTarget{Kind: testKind, Config: map[string]string{
+				"zone_id": "z", "api_token": "tok", "empty": "",
+			}},
+			want: map[string]string{"zone_id": sentinel, "api_token": sentinel, "empty": ""},
+		},
+		{
+			name: "a mismatched fingerprint hides every non-empty value",
+			target: &model.CertDeployTarget{Kind: testKind, ConfigSchema: "stale", Config: map[string]string{
+				"zone_id": "z", "api_token": "tok", "empty": "",
+			}},
+			want: map[string]string{"zone_id": sentinel, "api_token": sentinel, "empty": ""},
+		},
+		{
+			name: "an unserved kind hides every non-empty value",
+			target: &model.CertDeployTarget{Kind: "plugin:gone", Config: map[string]string{
+				"api_secret": "tok", "empty": "",
+			}},
+			want: map[string]string{"api_secret": sentinel, "empty": ""},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.want, RedactTargetConfig(tt.target))
+		})
+	}
 }

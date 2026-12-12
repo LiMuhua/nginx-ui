@@ -158,6 +158,12 @@ field and every value the current schema does not declare (the plugin is
 disabled or uninstalled, or renamed or removed the field) read as the
 redaction placeholder `__NGINX_UI_REDACTED__`.
 
+A target remembers the form it was saved with. When the form changes (a field
+is added, removed or retyped, its secret flag changes, or another plugin serves
+the kind), every non-empty value, not only the secrets, reads as the
+placeholder, and a save requires entering every value again. This keeps a
+value that stopped being secret from becoming readable.
+
 An edit may echo those placeholders back only while the kind and every
 declared non-secret value stay unchanged; the host then keeps the stored
 credentials. Changing the kind requires entering every value of the new kind,

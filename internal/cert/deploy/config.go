@@ -1,11 +1,75 @@
 package deploy
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"maps"
 	"sort"
+	"strconv"
+	"strings"
 
+	"github.com/0xJacky/Nginx-UI/model"
 	"github.com/0xJacky/Nginx-UI/settings"
 )
+
+// ConfigSchemaFingerprint returns a fingerprint of the form the current source
+// offers for a kind, empty when no source serves it. It covers the kind, the
+// plugin and every field's key, type and secret flag, so an update that adds,
+// removes, retypes or reclassifies a field changes it.
+func ConfigSchemaFingerprint(kind string) string {
+	offered, served := KindOf(kind)
+	if !served {
+		return ""
+	}
+
+	fields := append([]KindField(nil), offered.Fields...)
+	sort.Slice(fields, func(i, j int) bool {
+		return fields[i].Key < fields[j].Key
+	})
+
+	var builder strings.Builder
+	builder.WriteString(offered.Kind)
+	builder.WriteByte(0)
+	builder.WriteString(offered.PluginID)
+	builder.WriteByte(0)
+	for _, field := range fields {
+		builder.WriteString(field.Key)
+		builder.WriteByte(0)
+		builder.WriteString(field.Type)
+		builder.WriteByte(0)
+		builder.WriteString(strconv.FormatBool(field.Secret))
+		builder.WriteByte(0)
+	}
+
+	digest := sha256.Sum256([]byte(builder.String()))
+	return hex.EncodeToString(digest[:])
+}
+
+// RedactTargetConfig returns the configuration of a target as a read may
+// return it. A target whose stored schema fingerprint matches the form the
+// current source offers redacts only declared secret fields. A legacy target,
+// a target whose kind is unserved, or one saved with a different form hides
+// every non-empty value, because a field may have stopped being secret; empty
+// values stay empty.
+func RedactTargetConfig(target *model.CertDeployTarget) map[string]string {
+	if target == nil || target.Config == nil {
+		return nil
+	}
+
+	current := ConfigSchemaFingerprint(target.Kind)
+	if current == "" || target.ConfigSchema != current {
+		redacted := make(map[string]string, len(target.Config))
+		for key, value := range target.Config {
+			if value == "" {
+				redacted[key] = ""
+				continue
+			}
+			redacted[key] = settings.RedactedSensitiveValue
+		}
+		return redacted
+	}
+	return RedactConfig(target.Kind, target.Config)
+}
 
 // RedactConfig returns a copy of a target configuration that a read may
 // return. Declared secret fields hide their non-empty values behind the

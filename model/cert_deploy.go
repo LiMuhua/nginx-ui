@@ -22,6 +22,10 @@ type CertDeployTarget struct {
 	// Config holds the values of the target form. They are credentials, so
 	// they are encrypted at rest.
 	Config map[string]string `json:"config" cosy:"add:omitempty;update:omitempty" gorm:"serializer:json[aes]"`
+	// ConfigSchema fingerprints the target kind form Config was saved with. A
+	// target whose current form differs is redacted entirely, so a field that
+	// stops being secret cannot expose stored credentials.
+	ConfigSchema string `json:"-" gorm:"size:64"`
 	// CertID binds the target to one certificate, 0 binds every certificate.
 	CertID uint64 `json:"cert_id" cosy:"add:omitempty;update:omitempty" gorm:"index"`
 	// Enabled has no column default, so a target created disabled stays so.

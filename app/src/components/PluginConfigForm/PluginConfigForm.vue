@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ConfigurationField } from '@/api/plugin'
+import { PROTECTED_VALUE_PLACEHOLDER } from '@/api/settings'
 import ListFieldInput from '@/components/ListFieldInput'
 import { translatePluginText } from '@/plugin/text'
 import {
@@ -39,13 +40,23 @@ function controlOf(field: ConfigurationField) {
   return configurationFieldControl(field, values.value[field.key])
 }
 
+// A schema-drifted target reads every value as the redaction placeholder. A
+// non-secret field shows it as empty and keeps it in the model, so an
+// untouched field still blocks the save until a value is typed.
+function displayValue(key: string): string | undefined {
+  const value = values.value[key]
+  if (value === PROTECTED_VALUE_PLACEHOLDER)
+    return undefined
+  return value
+}
+
 // A blank echo keeps the stored placeholder; typing replaces it.
 function onSecret(key: string, value: string | number | null | undefined) {
   update(key, updateConfigurationSecretValue(values.value[key], value))
 }
 
 function numberValue(key: string): number | undefined {
-  const raw = values.value[key]
+  const raw = displayValue(key)
   if (raw === undefined || raw === '')
     return undefined
   const parsed = Number(raw)
@@ -87,7 +98,7 @@ function onList(key: string, list: string[]) {
   >
     <ASwitch
       v-if="controlOf(field) === 'bool'"
-      :checked="values[field.key] === 'true'"
+      :checked="displayValue(field.key) === 'true'"
       @change="(checked: boolean | string | number) => onBool(field.key, checked)"
     />
     <AInputNumber
@@ -98,13 +109,13 @@ function onList(key: string, list: string[]) {
     />
     <ATextarea
       v-else-if="controlOf(field) === 'textarea'"
-      :value="values[field.key]"
+      :value="displayValue(field.key)"
       :rows="4"
       @update:value="(value?: string | number) => update(field.key, value)"
     />
     <ListFieldInput
       v-else-if="controlOf(field) === 'list'"
-      :value="parseConfigurationList(values[field.key])"
+      :value="parseConfigurationList(displayValue(field.key))"
       :secret="field.secret"
       @update:value="(list: string[]) => onList(field.key, list)"
     />
@@ -117,7 +128,7 @@ function onList(key: string, list: string[]) {
     />
     <AInput
       v-else
-      :value="values[field.key]"
+      :value="displayValue(field.key)"
       @update:value="(value?: string | number) => update(field.key, value)"
     />
   </AFormItem>

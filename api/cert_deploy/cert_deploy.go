@@ -84,7 +84,7 @@ func viewOfTarget(target *model.CertDeployTarget, hideConfig bool) targetView {
 		Enabled: target.Enabled,
 	}
 	if !hideConfig {
-		view.Config = deploy.RedactConfig(target.Kind, target.Config)
+		view.Config = deploy.RedactTargetConfig(target)
 	}
 	return view
 }
@@ -160,6 +160,8 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 			return
 		}
 
+		current := deploy.ConfigSchemaFingerprint(kind)
+
 		switch {
 		case ctx.OriginModel.ID == 0:
 			// A create has no stored values a placeholder could stand for.
@@ -169,6 +171,17 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 				return
 			}
 		case hasConfig:
+			if ctx.OriginModel.ConfigSchema != current {
+				// The form changed since the values were saved, so a
+				// placeholder may stand for a value that stopped being secret.
+				// Restore would hand the stored value over as readable
+				// configuration, so every value must be entered again.
+				if field, ok := deploy.RedactedConfigField(ctx.Model.Config); ok {
+					ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, field,
+						"the target form changed; enter every value again"))
+					return
+				}
+			}
 			restored, conflict := deploy.RestoreRedactedConfig(ctx.OriginModel.Kind, kind, ctx.OriginModel.Config, ctx.Model.Config)
 			if conflict != nil {
 				ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, conflict.Placeholder,
@@ -216,6 +229,19 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 		defer cancel()
 		if err := deploy.ValidateConfig(validateCtx, kind, config, certCtx); err != nil {
 			ctx.AbortWithError(err)
+			return
+		}
+
+		// A create and a configuration save record the form the values belong
+		// to. An enabled-only or certificate-only change keeps the stored
+		// fingerprint, since it does not touch the values.
+		if hasConfig || ctx.OriginModel.ID == 0 {
+			ctx.Model.ConfigSchema = current
+			if ctx.OriginModel.ID != 0 {
+				// The column is not in the payload, so add it to the update
+				// selection explicitly.
+				ctx.AddSelectedFields("config_schema")
+			}
 		}
 	})
 }
