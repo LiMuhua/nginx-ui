@@ -118,7 +118,7 @@ Expect `setup` to run more than once and reset any module level state in it.
 | --- | --- |
 | `registerRoute(route, opts?)` | Adds a route under the main layout of Nginx UI. `opts.parent` nests it under an existing sidebar entry, `opts.order` sorts it there. |
 | `registerSlot(slot, component, opts?)` | Mounts a component into an extension point of the interface. See [Slots](./slots.md). |
-| `registerTranslations(locale, messages)` | Adds `{ "<English text>": "<translation>" }` to the translations of a language. |
+| `registerTranslations(locale, messages)` | Adds `{ "<English text>": "<translation>" }` to the translations of a language. The Nginx UI interface wins over plugin translations; the lowest plugin id wins among plugins. |
 | `registerSettingsPanel(component)` | Replaces the generated settings form. See [Settings Panel](#settings-panel). |
 | `http` | HTTP client for the plugin's own [HTTP endpoints](./http.md), based at `./api/plugins/<plugin id>/http`. Resolves with the full response. |
 | `wsUrl(path)` | The URL of a WebSocket to `path` under the plugin's HTTP endpoints, with what Nginx UI needs to accept it. Optional. |
@@ -136,6 +136,14 @@ deploy target, together with the `display_name` and `help_text` of their
 configuration form fields. Translations from
 [`content.locales`](./capabilities/content.md#translations) serve those texts
 as well, so a plugin can translate them without a bundle.
+
+The Nginx UI interface wins over plugin translations: a text that Nginx UI
+already translates keeps its own wording. When two plugins translate the same
+English text, the lowest plugin id wins, regardless of load order. Plugin
+translations survive a language switch, and an empty translation is ignored,
+so the English text shows instead of a blank. English is the source language
+and its texts are used as they are, so register translations only for other
+languages, keyed by the English text.
 
 ### WebSockets
 
