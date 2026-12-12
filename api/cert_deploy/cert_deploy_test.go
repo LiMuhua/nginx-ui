@@ -39,9 +39,13 @@ import (
 	"gorm.io/driver/sqlite"
 )
 
-const apiTestKind = "plugin:api-cdn"
+const (
+	apiTestKind = "plugin:api-cdn"
+	// altTestKind is a second served kind a modify may switch to.
+	altTestKind = "plugin:api-cdn-alt"
+)
 
-// apiSource serves apiTestKind and remembers the pushes.
+// apiSource serves the API test kinds and remembers the pushes.
 type apiSource struct {
 	mu         sync.Mutex
 	validated  int
@@ -51,11 +55,17 @@ type apiSource struct {
 }
 
 func (s *apiSource) Kinds() []deploy.TargetKind {
-	return []deploy.TargetKind{{Kind: apiTestKind, Name: "API CDN", PluginID: "io.github.example.cdn", Fields: []deploy.KindField{
-		{Key: "zone_id", DisplayName: "Zone ID", Required: true},
-		{Key: "cdn_domain", DisplayName: "CDN domain"},
-		{Key: "api_token", DisplayName: "API token", Secret: true},
-	}}}
+	return []deploy.TargetKind{
+		{Kind: apiTestKind, Name: "API CDN", PluginID: "io.github.example.cdn", Fields: []deploy.KindField{
+			{Key: "zone_id", DisplayName: "Zone ID", Required: true},
+			{Key: "cdn_domain", DisplayName: "CDN domain"},
+			{Key: "api_token", DisplayName: "API token", Secret: true},
+		}},
+		{Kind: altTestKind, Name: "API CDN Alt", PluginID: "io.github.example.cdn", Fields: []deploy.KindField{
+			{Key: "zone_id", DisplayName: "Zone ID", Required: true},
+			{Key: "api_token", DisplayName: "API token", Secret: true},
+		}},
+	}
 }
 
 func (s *apiSource) Validate(_ context.Context, _ string, config map[string]string, cert *deploy.CertificateContext) error {
@@ -562,4 +572,55 @@ func TestDryRunResolvesStoredTargetSecrets(t *testing.T) {
 		`{"kind":"plugin:other","target_id":`+targetID+`}`, session)
 	require.Contains(t, recorder.Body.String(), `"code":55204`)
 	require.Equal(t, pushes, len(source.pushes))
+}
+
+// TestKindChangeRequiresNewValues covers a modify that switches the kind
+// without the values of the new kind: the stored configuration must not be
+// checked against, or carried over to, the new kind.
+func TestKindChangeRequiresNewValues(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	registerAPISource()
+	setupDB(t)
+
+	admin := &model.User{Model: model.Model{ID: 206}, Name: "admin", Status: true, OTPSecret: []byte("enabled")}
+	require.NoError(t, model.UseDB().Create(admin).Error)
+	session := internaluser.SetSecureSessionID(admin.ID)
+	router := newRouter(nil, admin)
+
+	const storedToken = "stored-credential"
+	recorder := request(router, http.MethodPost, "/cert_deploy_targets",
+		`{"name":"cdn","kind":"`+apiTestKind+`","config":{"zone_id":"z","api_token":"`+storedToken+`"},"enabled":true}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.NotContains(t, recorder.Body.String(), storedToken)
+	var created model.CertDeployTarget
+	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &created))
+	path := "/cert_deploy_targets/" + strconv.FormatUint(created.ID, 10)
+
+	// A kind change alone or with a null configuration would hand the stored
+	// values to the new kind and keep them, so both are refused.
+	for _, body := range []string{
+		`{"kind":"` + altTestKind + `"}`,
+		`{"kind":"` + altTestKind + `","config":null}`,
+	} {
+		recorder = request(router, http.MethodPost, path, body, session)
+		require.NotEqual(t, http.StatusOK, recorder.Code, recorder.Body.String())
+		require.Contains(t, recorder.Body.String(), `"code":55204`)
+		require.NotContains(t, recorder.Body.String(), storedToken)
+		stored, err := query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(created.ID)).First()
+		require.NoError(t, err)
+		require.Equal(t, apiTestKind, stored.Kind)
+		require.Equal(t, map[string]string{"zone_id": "z", "api_token": storedToken}, stored.Config)
+	}
+
+	// With every value of the new kind the switch is stored.
+	const newToken = "replacement-credential"
+	recorder = request(router, http.MethodPost, path,
+		`{"kind":"`+altTestKind+`","config":{"zone_id":"z2","api_token":"`+newToken+`"}}`, session)
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	require.NotContains(t, recorder.Body.String(), newToken)
+	require.Contains(t, recorder.Body.String(), `"kind":"`+altTestKind+`"`)
+	stored, err := query.CertDeployTarget.Where(query.CertDeployTarget.ID.Eq(created.ID)).First()
+	require.NoError(t, err)
+	require.Equal(t, altTestKind, stored.Kind)
+	require.Equal(t, map[string]string{"zone_id": "z2", "api_token": newToken}, stored.Config)
 }

@@ -1,12 +1,24 @@
 package deploy
 
 import (
+	"sync"
 	"testing"
 
 	"github.com/0xJacky/Nginx-UI/settings"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// pairSecretKind is served with two secret fields, so a test can keep one
+// secret empty while another one is redacted.
+const pairSecretKind = "plugin:test-pair-secret"
+
+var registerPairSecretSource = sync.OnceFunc(func() {
+	RegisterSource(kindListSource{{Kind: pairSecretKind, Name: "Pair Secret", Fields: []KindField{
+		{Key: "token", DisplayName: "Token", Secret: true},
+		{Key: "api_token", DisplayName: "API token", Secret: true},
+	}}})
+})
 
 func TestRedactConfig(t *testing.T) {
 	registerFakeSource()
@@ -78,6 +90,7 @@ func TestRedactedConfigField(t *testing.T) {
 
 func TestRestoreRedactedConfig(t *testing.T) {
 	registerFakeSource()
+	registerPairSecretSource()
 	sentinel := settings.RedactedSensitiveValue
 
 	stored := map[string]string{"zone_id": "z", "api_token": "tok"}
@@ -125,6 +138,14 @@ func TestRestoreRedactedConfig(t *testing.T) {
 			want:       map[string]string{"zone_id": "z", "api_token": ""},
 		},
 		{
+			name:       "an empty secret echoed beside a redacted secret restores the stored map",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"token": "", "api_token": "tok"},
+			submitted:  map[string]string{"token": "", "api_token": sentinel},
+			want:       map[string]string{"token": "", "api_token": "tok"},
+		},
+		{
 			name:        "a kind change needs every value entered again",
 			originKind:  testKind,
 			updateKind:  "plugin:other",
@@ -160,6 +181,58 @@ func TestRestoreRedactedConfig(t *testing.T) {
 			placeholder: "api_token",
 			changed:     "extra",
 		},
+		{
+			name:       "unchanged placeholders and non-secret values restore the stored map",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": "tok"},
+			submitted:  map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": sentinel},
+			want:       map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": "tok"},
+		},
+		{
+			name:        "a guess for a key the schema does not declare is rejected without comparison",
+			originKind:  testKind,
+			updateKind:  testKind,
+			stored:      map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
+			submitted:   map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": "old"},
+			placeholder: "api_token",
+			changed:     "legacy_secret",
+		},
+		{
+			name:        "a different guess for a key the schema does not declare is rejected the same way",
+			originKind:  testKind,
+			updateKind:  testKind,
+			stored:      map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
+			submitted:   map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": "other"},
+			placeholder: "api_token",
+			changed:     "legacy_secret",
+		},
+		{
+			name:        "an empty undeclared key of a served kind is still rejected",
+			originKind:  testKind,
+			updateKind:  testKind,
+			stored:      map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": ""},
+			submitted:   map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": ""},
+			placeholder: "api_token",
+			changed:     "legacy_secret",
+		},
+		{
+			name:       "an unserved kind keeps its visible empty values",
+			originKind: "plugin:gone",
+			updateKind: "plugin:gone",
+			stored:     map[string]string{"api_secret": "tok", "empty": ""},
+			submitted:  map[string]string{"api_secret": sentinel, "empty": ""},
+			want:       map[string]string{"api_secret": "tok", "empty": ""},
+		},
+		{
+			name:        "an explicitly entered secret is rejected while placeholders remain",
+			originKind:  testKind,
+			updateKind:  testKind,
+			stored:      map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": "tok"},
+			submitted:   map[string]string{"zone_id": "z", "tags": sentinel, "api_token": "new-token"},
+			placeholder: "tags",
+			changed:     "api_token",
+		},
 	}
 
 	for _, tt := range tests {
@@ -176,4 +249,16 @@ func TestRestoreRedactedConfig(t *testing.T) {
 			assert.Nil(t, got)
 		})
 	}
+
+	// A guess equal to the stored secret and a guess that differs must be
+	// indistinguishable, or the answer confirms a guessed credential.
+	t.Run("a secret guess never confirms equality", func(t *testing.T) {
+		secretStored := map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": "tok"}
+		for _, guess := range []string{"tok", "wrong"} {
+			got, conflict := RestoreRedactedConfig(testKind, testKind, secretStored,
+				map[string]string{"zone_id": sentinel, "tags": `["a"]`, "api_token": guess})
+			assert.Nil(t, got)
+			assert.Equal(t, &ConfigRestoreConflict{Placeholder: "zone_id", Changed: "api_token"}, conflict)
+		}
+	})
 }

@@ -82,11 +82,14 @@ type ConfigRestoreConflict struct {
 // RestoreRedactedConfig resolves a submitted configuration that may carry
 // redaction placeholders from a redacted read against the stored values of a
 // target. A submission without a placeholder is used as sent. A submission
-// with one may only echo the stored target while its kind and every other
-// value stay the same, so the stored configuration is returned. A placeholder
-// is never compared with the stored value, so the answer cannot confirm a
-// guessed secret; every other value must match, otherwise every credential
-// has to be entered again.
+// with one may only echo the stored target while its kind is unchanged and
+// every declared non-secret value matches, so the stored configuration is
+// returned. An empty value passes when the stored value is empty too and the
+// key's sensitivity is known, that is, when the kind is unserved or declares
+// the key, because redaction leaves empty values visible. Secret and
+// undeclared values are otherwise rejected without comparing them with the
+// stored value, so the answer cannot confirm a guess; any other change also
+// requires every credential to be entered again.
 func RestoreRedactedConfig(originKind, updateKind string, stored, submitted map[string]string) (map[string]string, *ConfigRestoreConflict) {
 	placeholder, carries := RedactedConfigField(submitted)
 	if !carries {
@@ -97,16 +100,37 @@ func RestoreRedactedConfig(originKind, updateKind string, stored, submitted map[
 		return nil, &ConfigRestoreConflict{Placeholder: placeholder, Changed: "kind"}
 	}
 
-	if len(submitted) != len(stored) {
-		return nil, &ConfigRestoreConflict{Placeholder: placeholder, Changed: firstDifferingKey(stored, submitted)}
+	if differing := firstDifferingKey(stored, submitted); differing != "" {
+		return nil, &ConfigRestoreConflict{Placeholder: placeholder, Changed: differing}
 	}
+
+	offered, served := KindOf(originKind)
+	declared := make(map[string]KindField, len(offered.Fields))
+	for _, field := range offered.Fields {
+		declared[field.Key] = field
+	}
+
 	for _, key := range sortedKeys(submitted) {
-		storedValue, declared := stored[key]
-		if !declared {
-			return nil, &ConfigRestoreConflict{Placeholder: placeholder, Changed: key}
-		}
 		if submitted[key] == settings.RedactedSensitiveValue {
 			continue
+		}
+		storedValue, hasStored := stored[key]
+		if !hasStored {
+			return nil, &ConfigRestoreConflict{Placeholder: placeholder, Changed: key}
+		}
+		field, isDeclared := declared[key]
+		if submitted[key] == "" && storedValue == "" && (!served || isDeclared) {
+			// RedactConfig leaves empty values visible, so an empty echo can
+			// only confirm what the read already showed, and only when the
+			// key's sensitivity is known: the kind is unserved, or it declares
+			// the key. An undeclared key of a served kind stays rejected
+			// because RedactConfig hides it even when empty.
+			continue
+		}
+		if !served || !isDeclared || field.Secret {
+			// Never compare an unknown or secret value with the stored one:
+			// the difference would tell the caller whether a guess is right.
+			return nil, &ConfigRestoreConflict{Placeholder: placeholder, Changed: key}
 		}
 		if submitted[key] != storedValue {
 			return nil, &ConfigRestoreConflict{Placeholder: placeholder, Changed: key}

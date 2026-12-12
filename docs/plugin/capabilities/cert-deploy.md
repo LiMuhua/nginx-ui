@@ -158,11 +158,15 @@ field and every value the current schema does not declare (the plugin is
 disabled or uninstalled, or renamed or removed the field) read as the
 redaction placeholder `__NGINX_UI_REDACTED__`.
 
-An edit may echo those placeholders back only while the kind and every other
-value stay the same; the host then keeps the stored credentials. Any other
-change, such as a different kind or a different non-secret value, requires
-every credential to be entered again, since the host cannot tell which target
-the stored values belong to.
+An edit may echo those placeholders back only while the kind and every
+declared non-secret value stay unchanged; the host then keeps the stored
+credentials. Changing the kind requires entering every value of the new kind,
+and a different non-secret value requires every credential to be entered
+again, since the host cannot tell which target the stored values belong to.
+
+A value submitted for a secret or an undeclared field instead of its
+placeholder is rejected without comparing it with the stored value, so the
+answer cannot reveal whether it matches the stored credential.
 
 Testing a saved target with a dry run sends the target id (`target_id`), so
 the host resolves the placeholders a redacted form carries without the client

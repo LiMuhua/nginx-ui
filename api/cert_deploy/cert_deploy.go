@@ -151,6 +151,15 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 			kind = ctx.OriginModel.Kind
 		}
 
+		if ctx.OriginModel.ID != 0 && hasKind && kind != ctx.OriginModel.Kind && (!hasConfig || ctx.Model.Config == nil) {
+			// Without the values of the new kind the stored configuration
+			// would be checked against the new kind and kept, so the old
+			// credentials would change owner silently.
+			ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, "kind",
+				"changing the kind requires the values of the new kind"))
+			return
+		}
+
 		switch {
 		case ctx.OriginModel.ID == 0:
 			// A create has no stored values a placeholder could stand for.
