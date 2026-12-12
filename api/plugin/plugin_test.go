@@ -367,6 +367,41 @@ func TestServePageServesIndexHTML(t *testing.T) {
 	}
 }
 
+func TestServePageKeepsTheSandboxHeaderOnEarlyAborts(t *testing.T) {
+	manager := setupManager(t)
+	installTestPlugin(t, manager, webappManifest("official.alpha"), map[string]string{
+		"pages/index.html": "<h1>root</h1>",
+	}, true)
+
+	engine := gin.New()
+	InitStaticRouter(engine)
+
+	// A missing page aborts before the file is opened.
+	recorder := getStatic(engine, "/plugins/official.alpha/pages/missing.html", "")
+	assert.Equal(t, http.StatusNotFound, recorder.Code)
+	assert.Equal(t, pageSandboxCSP, recorder.Header().Get("Content-Security-Policy"))
+}
+
+func TestServeWebappSandboxesPageHTML(t *testing.T) {
+	manager := setupManager(t)
+	// A bare bundle path roots the webapp route at the plugin directory, which
+	// makes the page HTML reachable through the webapp route as well.
+	manifest := webappManifest("official.alpha")
+	manifest.Webapp = &protocol.ManifestWebapp{BundlePath: "main.js"}
+	installTestPlugin(t, manager, manifest, map[string]string{
+		"main.js":           "export default {}",
+		"pages/status.html": "<h1>status</h1>",
+	}, true)
+
+	engine := gin.New()
+	InitStaticRouter(engine)
+
+	recorder := getStatic(engine, "/plugins/official.alpha/webapp/pages/status.html", "")
+	require.Equal(t, http.StatusOK, recorder.Code)
+	assert.Equal(t, "<h1>status</h1>", recorder.Body.String())
+	assert.Equal(t, pageSandboxCSP, recorder.Header().Get("Content-Security-Policy"))
+}
+
 func TestStaticRoutesRevalidateAgainstThePluginFile(t *testing.T) {
 	// Embed builds run CacheJs in front of every route, so the handler has to
 	// replace its headers as well.

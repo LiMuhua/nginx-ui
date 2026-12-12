@@ -3,6 +3,7 @@ import { useEventListener } from '@vueuse/core'
 import { isAxiosError } from 'axios'
 import { useSettingsStore } from '@/pinia'
 import { PAGE_HTTP_MESSAGE, PAGE_THEME_MESSAGE, parsePageHttpRequest, resolvePluginHttpUrl } from '@/plugin/pageBridge'
+import { pluginPageSrc } from '@/plugin/pageUrl'
 import { createPluginHttp } from '@/plugin/pluginHttp'
 import { usePluginStore } from '@/plugin/store'
 
@@ -19,13 +20,9 @@ const pluginHttp = createPluginHttp(props.pluginId)
 
 const frame = useTemplateRef<HTMLIFrameElement>('frame')
 
-// Each segment is encoded on its own, so a file name with a space, `#`, `?`
-// or `%` still reaches the right file and `/` keeps separating directories.
-const encodedFile = computed(() => props.file.split('/').map(segment => encodeURIComponent(segment)).join('/'))
-
 // Relative on purpose: the whole app is served under the same prefix, so this
 // keeps working behind a reverse proxy that mounts Nginx UI on a sub path.
-const src = computed(() => `./plugins/${encodeURIComponent(props.pluginId)}/pages/${encodedFile.value}`)
+const src = computed(() => pluginPageSrc(props.pluginId, props.file))
 
 const theme = computed(() => (settings.theme === 'dark'
   ? 'dark'

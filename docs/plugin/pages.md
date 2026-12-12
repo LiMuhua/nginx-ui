@@ -18,7 +18,7 @@ route in Nginx UI and is shown in a sandboxed frame.
 | Field | Meaning |
 | --- | --- |
 | `path` | Route of the page, below `plugins/<plugin id>/pages/`. Not empty. |
-| `file` | The HTML file in the package. |
+| `file` | The HTML file in the package, relative to the package root; it is served from the package's `pages/` directory. |
 | `title` | Title of the page by language. Include at least `en`. |
 
 Pages and a bundle can be combined in one plugin.
