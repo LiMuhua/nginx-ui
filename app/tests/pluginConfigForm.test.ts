@@ -6,6 +6,8 @@ import {
   configurationSecretDisplayText,
   configurationSecretDisplayValue,
   configurationSecretInputReadonly,
+  configurationSecretInputUpdate,
+  configurationSecretPlaceholder,
   configurationSecretPlaceholderKind,
   configurationSecretToggleMode,
   isConfigurationFieldEmpty,
@@ -126,12 +128,31 @@ describe('configurationSecretDisplayText', () => {
     expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, 'tok_live_abcdef', false)).toBe('')
   })
 
+  test('renders an empty input when a reveal has no plaintext yet', () => {
+    expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, undefined, true)).toBe('')
+    expect(configurationSecretDisplayText('typed-secret', undefined, false)).toBe('typed-secret')
+  })
+
   test('keeps the form model on the placeholder until the user edits', () => {
     const model = { api_token: PROTECTED_VALUE_PLACEHOLDER }
     expect(configurationSecretDisplayText(model.api_token, 'tok_live_abcdef', true)).toBe('tok_live_abcdef')
     expect(model.api_token).toBe(PROTECTED_VALUE_PLACEHOLDER)
     expect(updateConfigurationSecretValue(model.api_token, '')).toBe(PROTECTED_VALUE_PLACEHOLDER)
     expect(updateConfigurationSecretValue(model.api_token, 'replacement')).toBe('replacement')
+  })
+})
+
+describe('configurationSecretPlaceholder', () => {
+  test('masks a hidden redacted value and shows no mask while revealed', () => {
+    expect(configurationSecretPlaceholder(PROTECTED_VALUE_PLACEHOLDER, false))
+      .toBe(CONFIGURATION_SECRET_MASKED_PLACEHOLDER)
+    expect(configurationSecretPlaceholder(PROTECTED_VALUE_PLACEHOLDER, true)).toBeUndefined()
+  })
+
+  test('shows no hint for an empty or typed value or a missing plaintext', () => {
+    expect(configurationSecretPlaceholder(undefined, false)).toBeUndefined()
+    expect(configurationSecretPlaceholder('', false)).toBeUndefined()
+    expect(configurationSecretPlaceholder('typed-secret', false)).toBeUndefined()
   })
 })
 
@@ -151,15 +172,36 @@ describe('configurationSecretToggleMode', () => {
 })
 
 describe('configurationSecretInputReadonly', () => {
-  test('locks the input while a plaintext or a pending reveal is shown', () => {
-    expect(configurationSecretInputReadonly('reveal', true, false)).toBe(true)
+  test('locks the input while a reveal loads or its plaintext is visible', () => {
     expect(configurationSecretInputReadonly('reveal', false, true)).toBe(true)
+    expect(configurationSecretInputReadonly('reveal', true, false)).toBe(true)
+    expect(configurationSecretInputReadonly('reveal', false, false)).toBe(false)
+    expect(configurationSecretInputReadonly('builtin', false, true)).toBe(false)
+    expect(configurationSecretInputReadonly('hidden', false, true)).toBe(false)
+  })
+})
+
+describe('configurationSecretInputUpdate', () => {
+  test('drops a native edit while a reveal loads or the plaintext is visible', () => {
+    expect(configurationSecretInputUpdate('reveal', true, false)).toBe('ignore')
+    expect(configurationSecretInputUpdate('reveal', false, true)).toBe('ignore')
   })
 
-  test('leaves the input editable when no reveal is displayed or pending', () => {
-    expect(configurationSecretInputReadonly('reveal', false, false)).toBe(false)
-    expect(configurationSecretInputReadonly('builtin', true, true)).toBe(false)
-    expect(configurationSecretInputReadonly('hidden', true, true)).toBe(false)
+  test('a revealed plaintext cannot become the form value through a native edit', () => {
+    const plaintext = 'tok_live_abcdef'
+    expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, plaintext, true)).toBe(plaintext)
+    // Typing one character at the end of the visible plaintext makes the
+    // control forward the whole native value, so the edit is dropped.
+    expect(configurationSecretInputUpdate('reveal', true, false)).toBe('ignore')
+  })
+
+  test('a masked reveal edit replaces the stored value and any other edit becomes the form value', () => {
+    expect(configurationSecretInputUpdate('reveal', false, false)).toBe('replace')
+    // After hiding, typing replaces the redacted model value end to end.
+    expect(updateConfigurationSecretValue(PROTECTED_VALUE_PLACEHOLDER, 'typed-replacement'))
+      .toBe('typed-replacement')
+    expect(configurationSecretInputUpdate('builtin', false, false)).toBe('emit')
+    expect(configurationSecretInputUpdate('hidden', false, false)).toBe('emit')
   })
 })
 

@@ -10,7 +10,8 @@ export interface RevealTimer {
   clear: (handle: unknown) => void
 }
 
-const defaultTimer: RevealTimer = {
+/** The browser timer used by the reveal timers. Exported so other reveal helpers share one default. */
+export const defaultRevealTimer: RevealTimer = {
   set: (callback, ms) => setTimeout(callback, ms),
   clear: handle => clearTimeout(handle as ReturnType<typeof setTimeout>),
 }
@@ -40,7 +41,7 @@ export interface TransientReveal {
  */
 export function createTransientReveal(options: { durationMs?: number, timer?: RevealTimer } = {}): TransientReveal {
   const durationMs = options.durationMs ?? REVEAL_SECRET_HIDE_MS
-  const timer = options.timer ?? defaultTimer
+  const timer = options.timer ?? defaultRevealTimer
 
   const value = shallowRef('')
   const visible = ref(false)
@@ -119,4 +120,43 @@ export function createTransientReveal(options: { durationMs?: number, timer?: Re
  */
 export function watchRevealScope(scope: () => unknown, clear: () => void) {
   watch(scope, () => clear(), { flush: 'sync' })
+}
+
+/** The reveal refusal codes the endpoint explains instead of returning a numeric catalog code. */
+function revealFailureCode(error: unknown): string | undefined {
+  if (!error || typeof error !== 'object')
+    return undefined
+  const failure = error as {
+    code?: unknown
+    response?: { data?: { code?: unknown } }
+  }
+  const code = failure.response?.data?.code ?? failure.code
+  return typeof code === 'string'
+    ? code
+    : undefined
+}
+
+/**
+ * The localized message of a failed reveal. The reveal endpoint answers
+ * refusals with stable string codes and English text, and the reveal request
+ * opts out of the shared toast, so the caller shows the translated reason.
+ * An unknown failure keeps the generic message.
+ */
+export function revealFailureMessage(error: unknown): string {
+  switch (revealFailureCode(error)) {
+    case 'schema_changed':
+      return $gettext('Deploy target form changed, enter every value again')
+    case 'insecure_transport':
+      return $gettext('Revealing stored credentials requires HTTPS unless the direct peer is loopback')
+    case 'rate_limited':
+      return $gettext('Too many reveal requests, please try again later')
+    case 'not_found':
+      return $gettext('Deploy target not found')
+    case 'value_too_large':
+      return $gettext('The stored value exceeds the reveal size limit')
+    case 'invalid_reveal_fields':
+      return $gettext('The reveal request named invalid fields')
+    default:
+      return $gettext('Failed to reveal the stored value')
+  }
 }

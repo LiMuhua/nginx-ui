@@ -38,6 +38,17 @@ describe('revealCertDeploySecret', () => {
     expect(values).toEqual({ api_token: 'tok_live_abcdef' })
   })
 
+  test('opts out of the shared toast so the caller shows a translated refusal', async () => {
+    calls.length = 0
+
+    await revealCertDeploySecret(7, ['api_token'])
+
+    expect(calls[0].config).toMatchObject({
+      skipAuthRedirect: true,
+      skipErrHandling: true,
+    })
+  })
+
   test('never logs the revealed value', async () => {
     const spies = [
       spyOn(console, 'log'),

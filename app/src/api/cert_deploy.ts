@@ -114,8 +114,9 @@ export async function revealCertDeploySecret(targetId: number, fields: string[])
     { fields },
     // A 403 here explains why reveal is unavailable (insecure transport,
     // demo mode) instead of meaning the session expired, so it must not
-    // log the user out.
-    { skipAuthRedirect: true },
+    // log the user out. Refusals carry stable string codes and English text,
+    // so the caller shows the translated reason instead of the shared toast.
+    { skipAuthRedirect: true, skipErrHandling: true },
   )
   return response.values ?? {}
 }

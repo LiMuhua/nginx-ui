@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ConfigurationField } from '@/api/plugin'
+import type { RevealSession } from '@/components/SecretReveal/revealSession'
 import { PROTECTED_VALUE_PLACEHOLDER } from '@/api/settings'
 import ListFieldInput from '@/components/ListFieldInput'
 import SecretRevealInput from '@/components/SecretReveal/SecretRevealInput.vue'
@@ -25,6 +26,8 @@ const props = defineProps<{
   revealSecret?: (fieldKey: string) => Promise<string>
   /** The target the reveal handler reads, used to drop a value when the edited target changes. */
   revealSecretTargetId?: number
+  /** Page-scoped plaintext cache shared by every secret input of the caller. */
+  revealSession?: RevealSession
 }>()
 
 const values = defineModel<Record<string, string>>({
@@ -131,6 +134,7 @@ function onList(key: string, list: string[]) {
       :value="values[field.key]"
       :target-id="props.revealSecretTargetId"
       :reveal="props.revealSecret"
+      :reveal-session="props.revealSession"
       @update:value="(value?: string | number) => onSecret(field.key, value)"
     />
     <AInput

@@ -4,6 +4,7 @@ import { ExperimentOutlined } from '@antdv-next/icons'
 import { revealCertDeploySecret, testDeployTarget } from '@/api/cert_deploy'
 import PluginConfigForm from '@/components/PluginConfigForm'
 import { isConfigurationFieldEmpty } from '@/components/PluginConfigForm/configFields'
+import { createRevealSession, revealSessionScopeKey, watchRevealSessionScope } from '@/components/SecretReveal/revealSession'
 import { useRevealStepUp } from '@/components/SecretReveal/useRevealStepUp'
 import { useSettingsStore } from '@/pinia'
 import { translatePluginText } from '@/plugin/text'
@@ -24,6 +25,12 @@ const { message } = useGlobalApp()
 const testing = ref(false)
 const revealStepUp = useRevealStepUp()
 const settings = useSettingsStore()
+
+// Every secret field of this editor shares one in-memory plaintext cache. It
+// lives in the setup scope, so closing the editor drops every cached value.
+// No plaintext leaves this session: it is never written to a store, storage,
+// a URL, the form model or a log.
+const revealSession = createRevealSession()
 
 onMounted(() => {
   loadDeployKinds(true)
@@ -55,10 +62,20 @@ const certOptions = computed(() => [
   ...certificateOptions.value.map(item => ({ label: item.name, value: item.id })),
 ])
 
+// Form edits replace the config object on every change. The flag below keeps
+// that internal replacement from being mistaken for an external model reset,
+// which must drop the reveal cache.
+let applyingConfigEdit = false
 const config = computed<Record<string, string>>({
   get: () => target.value.config ?? {},
   set: value => {
-    target.value.config = value
+    applyingConfigEdit = true
+    try {
+      target.value.config = value
+    }
+    finally {
+      applyingConfigEdit = false
+    }
   },
 })
 
@@ -85,6 +102,22 @@ const revealSecret = computed(() => target.value.id > 0
   && !settings.is_remote
   ? revealStoredSecret
   : undefined)
+
+// Cached plaintext belongs to one saved target of one kind with reveal
+// available. Any scope change, a replaced target model or a config object
+// replaced from outside clears the session, so a reveal still in flight for
+// the old scope can no longer land.
+const revealScope = computed(() => revealSessionScopeKey(
+  target.value.id,
+  target.value.kind,
+  Boolean(revealSecret.value),
+))
+watchRevealSessionScope(revealSession, () => revealScope.value)
+watch(target, () => revealSession.clear(), { flush: 'sync' })
+watch(() => target.value.config, () => {
+  if (!applyingConfigEdit)
+    revealSession.clear()
+}, { flush: 'sync' })
 
 async function handleDryRun() {
   const missing = kind.value?.fields.find(field => field.required && isConfigurationFieldEmpty(field.type, config.value[field.key]))
@@ -144,6 +177,7 @@ async function handleDryRun() {
       :fields="kind.fields"
       :reveal-secret="revealSecret"
       :reveal-secret-target-id="target.id"
+      :reveal-session="revealSession"
     />
 
     <AFormItem
