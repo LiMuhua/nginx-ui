@@ -3736,6 +3736,21 @@ msgstr "Les directives supplémentaires ne doivent pas contenir d'accolades"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} est toujours inclus par la configuration nginx : {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "Le formulaire de la cible de déploiement a changé ; saisissez à nouveau toutes les valeurs"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "Le champ {0} de la cible de déploiement ne peut pas utiliser l'espace réservé des valeurs masquées"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "Le champ {0} de la cible de déploiement n'est pas déclaré par le type de cible"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Changer le type de cible exige de saisir à nouveau toutes les valeurs du nouveau type"
+
+msgid "Deploy target field {0} is required"
+msgstr "Le champ {0} de la cible de déploiement est requis"
+
 msgid "Plugin marketplace is disabled"
 msgstr "La place de marché des plugins est désactivée"
 
@@ -15531,6 +15546,21 @@ msgstr "Mot de passe actuel"
 
 msgid "Failed to reveal the stored value"
 msgstr "Impossible d'afficher la valeur stockée"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "La divulgation des identifiants stockés exige HTTPS, sauf si le pair direct est une adresse de bouclage"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Trop de demandes de divulgation ; réessayez plus tard"
+
+msgid "Deploy target not found"
+msgstr "Cible de déploiement introuvable"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "La valeur stockée dépasse la limite de taille de divulgation"
+
+msgid "The reveal request named invalid fields"
+msgstr "La demande de divulgation contient des champs invalides"
 
 msgid "Current password is invalid"
 msgstr "Le mot de passe actuel est invalide"

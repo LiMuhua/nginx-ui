@@ -3659,6 +3659,21 @@ msgstr "追加ディレクティブに中括弧を含めることはできませ
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} は今も nginx の設定に include されています: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "デプロイ先のフォームが変更されたため、すべての値を再入力してください"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "デプロイ先のフィールド {0} では秘匿値のプレースホルダーを使用できません"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "デプロイ先のフィールド {0} はデプロイ先の種類で宣言されていません"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "デプロイ先の種類を変更するには、新しい種類のすべての値を入力する必要があります"
+
+msgid "Deploy target field {0} is required"
+msgstr "デプロイ先のフィールド {0} は必須です"
+
 msgid "Plugin marketplace is disabled"
 msgstr "プラグインマーケットプレイスは無効です"
 
@@ -15121,6 +15136,21 @@ msgstr "現在のパスワード"
 
 msgid "Failed to reveal the stored value"
 msgstr "保存された値の表示に失敗しました"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "保存された認証情報の表示には、直接のピアがループバックでない限り HTTPS が必要です"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "表示リクエストが多すぎます。後でもう一度お試しください"
+
+msgid "Deploy target not found"
+msgstr "デプロイ先が見つかりません"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "保存された値が表示のサイズ上限を超えています"
+
+msgid "The reveal request named invalid fields"
+msgstr "表示リクエストに無効なフィールドが含まれています"
 
 msgid "Current password is invalid"
 msgstr "現在のパスワードが正しくありません"

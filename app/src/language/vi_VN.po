@@ -3620,6 +3620,21 @@ msgstr "Chỉ thị bổ sung không được chứa dấu ngoặc nhọn"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} vẫn được cấu hình nginx include: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "Biểu mẫu đích triển khai đã thay đổi, hãy nhập lại tất cả các giá trị"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "Trường {0} của đích triển khai không thể sử dụng vùng giữ chỗ cho giá trị ẩn"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "Trường {0} của đích triển khai không được loại đích khai báo"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Thay đổi loại đích yêu cầu nhập tất cả các giá trị của loại mới"
+
+msgid "Deploy target field {0} is required"
+msgstr "Trường {0} của đích triển khai là bắt buộc"
+
 msgid "Plugin marketplace is disabled"
 msgstr "Chợ plugin đã bị tắt"
 
@@ -15065,6 +15080,21 @@ msgstr "Mật khẩu hiện tại"
 
 msgid "Failed to reveal the stored value"
 msgstr "Không thể hiển thị giá trị đã lưu"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "Hiển thị thông tin đăng nhập đã lưu yêu cầu HTTPS trừ khi peer trực tiếp là loopback"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Quá nhiều yêu cầu hiển thị; vui lòng thử lại sau"
+
+msgid "Deploy target not found"
+msgstr "Không tìm thấy đích triển khai"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "Giá trị đã lưu vượt quá giới hạn kích thước hiển thị"
+
+msgid "The reveal request named invalid fields"
+msgstr "Yêu cầu hiển thị có các trường không hợp lệ"
 
 msgid "Current password is invalid"
 msgstr "Mật khẩu hiện tại không đúng"

@@ -3516,6 +3516,21 @@ msgstr "額外指令不得包含大括號"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} 仍被 nginx 設定包含：{1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "部署目標表單已變更，請重新輸入所有值"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "部署目標設定欄位 {0} 無法使用脫敏佔位符"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "部署目標設定欄位 {0} 未由目標類型宣告"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "變更目標類型需要重新輸入新類型的所有值"
+
+msgid "Deploy target field {0} is required"
+msgstr "部署目標欄位 {0} 為必填"
+
 msgid "Plugin marketplace is disabled"
 msgstr "外掛市集已停用"
 
@@ -14425,6 +14440,21 @@ msgstr "目前密碼"
 
 msgid "Failed to reveal the stored value"
 msgstr "無法檢視已儲存的值"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "除非直接對端位於回送位址，否則顯示儲存憑據需要 HTTPS"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "顯示請求過於頻繁，請稍後再試"
+
+msgid "Deploy target not found"
+msgstr "找不到部署目標"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "儲存的值超過顯示大小限制"
+
+msgid "The reveal request named invalid fields"
+msgstr "顯示請求包含無效欄位"
 
 msgid "Current password is invalid"
 msgstr "目前密碼不正確"

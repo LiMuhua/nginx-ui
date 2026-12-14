@@ -3405,6 +3405,21 @@ msgstr ""
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr ""
 
+msgid "Deploy target form changed, enter every value again"
+msgstr ""
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr ""
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr ""
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr ""
+
+msgid "Deploy target field {0} is required"
+msgstr ""
+
 msgid "Plugin marketplace is disabled"
 msgstr ""
 
@@ -14020,6 +14035,21 @@ msgid "Current password"
 msgstr ""
 
 msgid "Failed to reveal the stored value"
+msgstr ""
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr ""
+
+msgid "Too many reveal requests, please try again later"
+msgstr ""
+
+msgid "Deploy target not found"
+msgstr ""
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr ""
+
+msgid "The reveal request named invalid fields"
 msgstr ""
 
 msgid "Current password is invalid"

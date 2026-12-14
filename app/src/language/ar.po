@@ -3575,6 +3575,21 @@ msgstr "يجب ألا تحتوي التوجيهات الإضافية على أق
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "لا يزال {0} مضمّنًا في تكوين nginx: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "تم تغيير نموذج هدف النشر، أعد إدخال كل القيم"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "لا يمكن استخدام المؤشر النائب للإخفاء في حقل هدف النشر {0}"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "حقل هدف النشر {0} غير معلن من نوع الهدف"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "يتطلب تغيير نوع الهدف إدخال كل قيم النوع الجديد"
+
+msgid "Deploy target field {0} is required"
+msgstr "حقل هدف النشر {0} مطلوب"
+
 msgid "Plugin marketplace is disabled"
 msgstr "سوق الإضافات معطّل"
 
@@ -14897,6 +14912,21 @@ msgstr "كلمة المرور الحالية"
 
 msgid "Failed to reveal the stored value"
 msgstr "فشل عرض القيمة المخزنة"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "يتطلب كشف بيانات الاعتماد المخزنة استخدام HTTPS ما لم يكن القرين المباشر على loopback"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "طلبات كشف كثيرة جدًا، يرجى المحاولة لاحقًا"
+
+msgid "Deploy target not found"
+msgstr "لم يتم العثور على هدف النشر"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "القيمة المخزنة تتجاوز حد حجم الكشف"
+
+msgid "The reveal request named invalid fields"
+msgstr "طلب الكشف يتضمن حقولاً غير صالحة"
 
 msgid "Current password is invalid"
 msgstr "كلمة المرور الحالية غير صحيحة"

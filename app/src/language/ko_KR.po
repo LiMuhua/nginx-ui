@@ -3592,6 +3592,21 @@ msgstr "추가 지시어에는 중괄호를 포함할 수 없습니다"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0}이(가) 여전히 nginx 구성에 포함되어 있습니다: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "배포 대상 양식이 변경되었습니다. 모든 값을 다시 입력하세요"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "배포 대상 필드 {0}에서는 마스킹 플레이스홀더를 사용할 수 없습니다"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "배포 대상 필드 {0}은(는) 배포 대상 종류에서 선언되지 않았습니다"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "배포 대상 종류를 변경하려면 새 종류의 모든 값을 입력해야 합니다"
+
+msgid "Deploy target field {0} is required"
+msgstr "배포 대상 필드 {0}은(는) 필수입니다"
+
 msgid "Plugin marketplace is disabled"
 msgstr "플러그인 마켓플레이스가 비활성화되어 있습니다"
 
@@ -14844,6 +14859,21 @@ msgstr "현재 비밀번호"
 
 msgid "Failed to reveal the stored value"
 msgstr "저장된 값을 표시하지 못했습니다"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "저장된 자격 증명을 표시하려면 직접 피어가 루프백이 아닌 한 HTTPS가 필요합니다"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "표시 요청이 너무 많습니다. 나중에 다시 시도하세요"
+
+msgid "Deploy target not found"
+msgstr "배포 대상을 찾을 수 없습니다"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "저장된 값이 표시 크기 제한을 초과합니다"
+
+msgid "The reveal request named invalid fields"
+msgstr "표시 요청에 잘못된 필드가 있습니다"
 
 msgid "Current password is invalid"
 msgstr "현재 비밀번호가 올바르지 않습니다"

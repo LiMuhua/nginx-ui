@@ -3701,6 +3701,21 @@ msgstr "Додаткові директиви не повинні містити
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} досі підключено конфігурацією nginx: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "Форму цілі розгортання змінено; введіть усі значення заново"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "Поле {0} цілі розгортання не може використовувати заповнювач для прихованих значень"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "Поле {0} цілі розгортання не оголошено типом цілі"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Зміна типу цілі вимагає повторного введення всіх значень нового типу"
+
+msgid "Deploy target field {0} is required"
+msgstr "Поле {0} цілі розгортання є обов'язковим"
+
 msgid "Plugin marketplace is disabled"
 msgstr "Маркетплейс плагінів вимкнено"
 
@@ -15335,6 +15350,21 @@ msgstr "Поточний пароль"
 
 msgid "Failed to reveal the stored value"
 msgstr "Не вдалося показати збережене значення"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "Розкриття збережених облікових даних вимагає HTTPS, якщо прямий вузол не є loopback"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Забагато запитів на розкриття; спробуйте пізніше"
+
+msgid "Deploy target not found"
+msgstr "Ціль розгортання не знайдена"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "Збережене значення перевищує ліміт розміру для розкриття"
+
+msgid "The reveal request named invalid fields"
+msgstr "Запит на розкриття містить неприпустимі поля"
 
 msgid "Current password is invalid"
 msgstr "Невірний поточний пароль"

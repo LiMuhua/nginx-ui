@@ -3692,6 +3692,21 @@ msgstr "As diretivas adicionais não podem conter chavetas"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} ainda é incluído pela configuração do nginx: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "O formulário do destino de implementação foi alterado; introduza novamente todos os valores"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "O campo {0} do destino de implementação não pode usar o marcador de valores ocultos"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "O campo {0} do destino de implementação não está declarado pelo tipo de destino"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Alterar o tipo de destino exige introduzir todos os valores do novo tipo"
+
+msgid "Deploy target field {0} is required"
+msgstr "O campo {0} do destino de implementação é obrigatório"
+
 msgid "Plugin marketplace is disabled"
 msgstr "O marketplace de plugins está desativado"
 
@@ -15359,6 +15374,21 @@ msgstr "Palavra-passe atual"
 
 msgid "Failed to reveal the stored value"
 msgstr "Não foi possível mostrar o valor armazenado"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "Revelar credenciais armazenadas exige HTTPS, a menos que o par direto seja loopback"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Demasiados pedidos de revelação; tente novamente mais tarde"
+
+msgid "Deploy target not found"
+msgstr "Destino de implementação não encontrado"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "O valor armazenado excede o limite de tamanho para revelação"
+
+msgid "The reveal request named invalid fields"
+msgstr "O pedido de revelação indicou campos inválidos"
 
 msgid "Current password is invalid"
 msgstr "A palavra-passe atual é inválida"

@@ -3741,6 +3741,21 @@ msgstr "Zusätzliche Direktiven dürfen keine geschweiften Klammern enthalten"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} wird von der Nginx-Konfiguration weiterhin eingebunden: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "Das Formular des Bereitstellungsziels wurde geändert; geben Sie alle Werte erneut ein"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "Das Feld {0} des Bereitstellungsziels kann den Platzhalter für ausgeblendete Werte nicht verwenden"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "Das Feld {0} des Bereitstellungsziels ist vom Zieltyp nicht deklariert"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Das Ändern des Zieltyps erfordert die erneute Eingabe aller Werte des neuen Typs"
+
+msgid "Deploy target field {0} is required"
+msgstr "Das Feld {0} des Bereitstellungsziels ist erforderlich"
+
 msgid "Plugin marketplace is disabled"
 msgstr "Der Plugin-Marktplatz ist deaktiviert"
 
@@ -15564,6 +15579,21 @@ msgstr "Aktuelles Passwort"
 
 msgid "Failed to reveal the stored value"
 msgstr "Der gespeicherte Wert konnte nicht angezeigt werden"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "Das Offenlegen gespeicherter Anmeldedaten erfordert HTTPS, sofern der direkte Peer kein Loopback ist"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Zu viele Anfragen zum Offenlegen; versuchen Sie es später erneut"
+
+msgid "Deploy target not found"
+msgstr "Bereitstellungsziel nicht gefunden"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "Der gespeicherte Wert überschreitet das Größenlimit für die Offenlegung"
+
+msgid "The reveal request named invalid fields"
+msgstr "Die Anfrage zum Offenlegen nennt ungültige Felder"
 
 msgid "Current password is invalid"
 msgstr "Das aktuelle Passwort ist ungültig"

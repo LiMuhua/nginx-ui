@@ -3730,6 +3730,21 @@ msgstr "Las directivas adicionales no deben contener llaves"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} todavía está incluido por la configuración de nginx: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "El formulario del destino de despliegue ha cambiado; vuelva a introducir todos los valores"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "El campo {0} del destino de despliegue no puede usar el marcador de valores ocultos"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "El campo {0} del destino de despliegue no está declarado por el tipo de destino"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Cambiar el tipo de destino requiere introducir todos los valores del nuevo tipo"
+
+msgid "Deploy target field {0} is required"
+msgstr "El campo {0} del destino de despliegue es obligatorio"
+
 msgid "Plugin marketplace is disabled"
 msgstr "El marketplace de plugins está desactivado"
 
@@ -15456,6 +15471,21 @@ msgstr "Contraseña actual"
 
 msgid "Failed to reveal the stored value"
 msgstr "No se pudo mostrar el valor almacenado"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "Revelar credenciales almacenadas requiere HTTPS a menos que el par directo sea loopback"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Demasiadas solicitudes de revelado; inténtelo de nuevo más tarde"
+
+msgid "Deploy target not found"
+msgstr "Destino de despliegue no encontrado"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "El valor almacenado supera el límite de tamaño para revelar"
+
+msgid "The reveal request named invalid fields"
+msgstr "La solicitud de revelado nombró campos no válidos"
 
 msgid "Current password is invalid"
 msgstr "La contraseña actual no es válida"

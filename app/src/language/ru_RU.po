@@ -3673,6 +3673,21 @@ msgstr "Дополнительные директивы не должны сод
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} всё ещё включён в конфигурацию nginx: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "Форма цели развёртывания изменилась; введите все значения заново"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "Поле {0} цели развёртывания не может использовать заполнитель для скрытых значений"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "Поле {0} цели развёртывания не объявлено типом цели"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Для изменения типа цели требуется заново ввести все значения нового типа"
+
+msgid "Deploy target field {0} is required"
+msgstr "Поле {0} цели развёртывания обязательно"
+
 msgid "Plugin marketplace is disabled"
 msgstr "Маркетплейс плагинов отключён"
 
@@ -15324,6 +15339,21 @@ msgstr "Текущий пароль"
 
 msgid "Failed to reveal the stored value"
 msgstr "Не удалось показать сохранённое значение"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "Раскрытие сохранённых учётных данных требует HTTPS, если прямой узел не является loopback"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Слишком много запросов на раскрытие; попробуйте позже"
+
+msgid "Deploy target not found"
+msgstr "Цель развёртывания не найдена"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "Сохранённое значение превышает предел размера для раскрытия"
+
+msgid "The reveal request named invalid fields"
+msgstr "Запрос на раскрытие содержит недопустимые поля"
 
 msgid "Current password is invalid"
 msgstr "Неверный текущий пароль"

@@ -3666,6 +3666,21 @@ msgstr "Ek yönergeler süslü parantez içermemelidir"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} hâlâ nginx yapılandırması tarafından dahil ediliyor: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "Dağıtım hedefi formu değişti; tüm değerleri yeniden girin"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "Dağıtım hedefi alanı {0} gizlenen değerler için yer tutucuyu kullanamaz"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "Dağıtım hedefi alanı {0}, hedef türü tarafından bildirilmedi"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Hedef türünü değiştirmek, yeni türün tüm değerlerinin yeniden girilmesini gerektirir"
+
+msgid "Deploy target field {0} is required"
+msgstr "Dağıtım hedefi alanı {0} gereklidir"
+
 msgid "Plugin marketplace is disabled"
 msgstr "Eklenti pazaryeri devre dışı"
 
@@ -15239,6 +15254,21 @@ msgstr "Mevcut Şifre"
 
 msgid "Failed to reveal the stored value"
 msgstr "Kayıtlı değer gösterilemedi"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "Kayıtlı kimlik bilgilerini gösterme, doğrudan eş loopback olmadıkça HTTPS gerektirir"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Çok fazla gösterme isteği; lütfen daha sonra tekrar deneyin"
+
+msgid "Deploy target not found"
+msgstr "Dağıtım hedefi bulunamadı"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "Kayıtlı değer, gösterme boyut sınırını aşıyor"
+
+msgid "The reveal request named invalid fields"
+msgstr "Gösterme isteği geçersiz alanlar içeriyor"
 
 msgid "Current password is invalid"
 msgstr "Mevcut şifre yanlış"

@@ -3706,6 +3706,21 @@ msgstr "Le direttive aggiuntive non devono contenere parentesi graffe"
 msgid "{0} is still included by the nginx configuration: {1}"
 msgstr "{0} è ancora incluso dalla configurazione di nginx: {1}"
 
+msgid "Deploy target form changed, enter every value again"
+msgstr "Il modulo della destinazione di distribuzione è cambiato; immettere di nuovo tutti i valori"
+
+msgid "Deploy target field {0} cannot use the redaction placeholder"
+msgstr "Il campo {0} della destinazione di distribuzione non può usare il segnaposto dei valori nascosti"
+
+msgid "Deploy target field {0} is not declared by the target kind"
+msgstr "Il campo {0} della destinazione di distribuzione non è dichiarato dal tipo di destinazione"
+
+msgid "Changing the target kind requires entering every value of the new kind"
+msgstr "Cambiare il tipo di destinazione richiede di immettere tutti i valori del nuovo tipo"
+
+msgid "Deploy target field {0} is required"
+msgstr "Il campo {0} della destinazione di distribuzione è obbligatorio"
+
 msgid "Plugin marketplace is disabled"
 msgstr "Il marketplace dei plugin è disabilitato"
 
@@ -15416,6 +15431,21 @@ msgstr "Password attuale"
 
 msgid "Failed to reveal the stored value"
 msgstr "Impossibile mostrare il valore archiviato"
+
+msgid "Revealing stored credentials requires HTTPS unless the direct peer is loopback"
+msgstr "Rivelare le credenziali memorizzate richiede HTTPS a meno che il peer diretto sia loopback"
+
+msgid "Too many reveal requests, please try again later"
+msgstr "Troppe richieste di rivelazione; riprova più tardi"
+
+msgid "Deploy target not found"
+msgstr "Destinazione di distribuzione non trovata"
+
+msgid "The stored value exceeds the reveal size limit"
+msgstr "Il valore memorizzato supera il limite di dimensione per la rivelazione"
+
+msgid "The reveal request named invalid fields"
+msgstr "La richiesta di rivelazione indica campi non validi"
 
 msgid "Current password is invalid"
 msgstr "La password attuale non è valida"
