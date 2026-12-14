@@ -14414,6 +14414,21 @@ msgstr "單窗格"
 msgid "Split view"
 msgstr "分割檢視"
 
+msgid "Confirm your current password"
+msgstr "確認目前密碼"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr "此帳號未啟用雙重驗證。請重新輸入目前密碼以檢視已儲存的值。"
+
+msgid "Current password"
+msgstr "目前密碼"
+
+msgid "Failed to reveal the stored value"
+msgstr "無法檢視已儲存的值"
+
+msgid "Current password is invalid"
+msgstr "目前密碼不正確"
+
 #~ msgid ""
 #~ "You can change this at any time in Preferences > Plugins > Enable "
 #~ "Marketplace."

@@ -15403,6 +15403,23 @@ msgstr "Riquadro singolo"
 msgid "Split view"
 msgstr "Vista divisa"
 
+msgid "Confirm your current password"
+msgstr "Conferma la tua password attuale"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr ""
+"Nessun secondo fattore è configurato per questo account. Reinserisci la "
+"tua password attuale per mostrare il valore archiviato."
+
+msgid "Current password"
+msgstr "Password attuale"
+
+msgid "Failed to reveal the stored value"
+msgstr "Impossibile mostrare il valore archiviato"
+
+msgid "Current password is invalid"
+msgstr "La password attuale non è valida"
+
 #~ msgid "Required Settings"
 #~ msgstr "Impostazioni richieste"
 

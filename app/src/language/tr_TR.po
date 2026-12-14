@@ -15228,6 +15228,21 @@ msgstr "Tek bölme"
 msgid "Split view"
 msgstr "Bölünmüş görünüm"
 
+msgid "Confirm your current password"
+msgstr "Mevcut şifrenizi onaylayın"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr "Bu hesapta iki faktörlü kimlik doğrulama kayıtlı değil. Kayıtlı değeri göstermek için mevcut şifrenizi yeniden girin."
+
+msgid "Current password"
+msgstr "Mevcut Şifre"
+
+msgid "Failed to reveal the stored value"
+msgstr "Kayıtlı değer gösterilemedi"
+
+msgid "Current password is invalid"
+msgstr "Mevcut şifre yanlış"
+
 #~ msgid "Required Settings"
 #~ msgstr "Gerekli Ayarlar"
 

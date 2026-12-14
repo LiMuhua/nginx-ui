@@ -15313,6 +15313,21 @@ msgstr "Одна панель"
 msgid "Split view"
 msgstr "Разделённый вид"
 
+msgid "Confirm your current password"
+msgstr "Подтвердите текущий пароль"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr "Для этой учётной записи не зарегистрирована двухфакторная аутентификация. Введите текущий пароль повторно, чтобы показать сохранённое значение."
+
+msgid "Current password"
+msgstr "Текущий пароль"
+
+msgid "Failed to reveal the stored value"
+msgstr "Не удалось показать сохранённое значение"
+
+msgid "Current password is invalid"
+msgstr "Неверный текущий пароль"
+
 #~ msgid "Required Settings"
 #~ msgstr "Обязательные настройки"
 

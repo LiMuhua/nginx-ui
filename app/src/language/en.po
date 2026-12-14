@@ -14031,3 +14031,18 @@ msgstr ""
 
 msgid "Split view"
 msgstr ""
+
+msgid "Confirm your current password"
+msgstr ""
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr ""
+
+msgid "Current password"
+msgstr ""
+
+msgid "Failed to reveal the stored value"
+msgstr ""
+
+msgid "Current password is invalid"
+msgstr ""

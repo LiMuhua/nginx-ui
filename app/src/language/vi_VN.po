@@ -15054,6 +15054,21 @@ msgstr "Một ô đơn"
 msgid "Split view"
 msgstr "Chia đôi màn hình"
 
+msgid "Confirm your current password"
+msgstr "Xác nhận mật khẩu hiện tại"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr "Tài khoản này chưa đăng ký xác thực hai yếu tố. Vui lòng nhập lại mật khẩu hiện tại để hiển thị giá trị đã lưu."
+
+msgid "Current password"
+msgstr "Mật khẩu hiện tại"
+
+msgid "Failed to reveal the stored value"
+msgstr "Không thể hiển thị giá trị đã lưu"
+
+msgid "Current password is invalid"
+msgstr "Mật khẩu hiện tại không đúng"
+
 #~ msgid "Required Settings"
 #~ msgstr "Cài đặt bắt buộc"
 

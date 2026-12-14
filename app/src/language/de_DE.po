@@ -15551,6 +15551,23 @@ msgstr "Einzelbereich"
 msgid "Split view"
 msgstr "Geteilte Ansicht"
 
+msgid "Confirm your current password"
+msgstr "Aktuelles Passwort bestätigen"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr ""
+"Für dieses Konto ist kein zweiter Faktor eingerichtet. Geben Sie Ihr "
+"aktuelles Passwort erneut ein, um den gespeicherten Wert anzuzeigen."
+
+msgid "Current password"
+msgstr "Aktuelles Passwort"
+
+msgid "Failed to reveal the stored value"
+msgstr "Der gespeicherte Wert konnte nicht angezeigt werden"
+
+msgid "Current password is invalid"
+msgstr "Das aktuelle Passwort ist ungültig"
+
 #~ msgid "Required Settings"
 #~ msgstr "Erforderliche Einstellungen"
 

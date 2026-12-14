@@ -15346,6 +15346,23 @@ msgstr "Painel único"
 msgid "Split view"
 msgstr "Vista dividida"
 
+msgid "Confirm your current password"
+msgstr "Confirme a sua palavra-passe atual"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr ""
+"Esta conta não tem nenhum segundo fator configurado. Introduza "
+"novamente a sua palavra-passe atual para mostrar o valor armazenado."
+
+msgid "Current password"
+msgstr "Palavra-passe atual"
+
+msgid "Failed to reveal the stored value"
+msgstr "Não foi possível mostrar o valor armazenado"
+
+msgid "Current password is invalid"
+msgstr "A palavra-passe atual é inválida"
+
 #~ msgid "Required Settings"
 #~ msgstr "Definições Obrigatórias"
 

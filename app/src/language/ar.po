@@ -14886,6 +14886,21 @@ msgstr "لوحة واحدة"
 msgid "Split view"
 msgstr "عرض مقسّم"
 
+msgid "Confirm your current password"
+msgstr "تأكيد كلمة المرور الحالية"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr "لا توجد مصادقة ثنائية مسجلة لهذا الحساب. أعد إدخال كلمة المرور الحالية لعرض القيمة المخزنة."
+
+msgid "Current password"
+msgstr "كلمة المرور الحالية"
+
+msgid "Failed to reveal the stored value"
+msgstr "فشل عرض القيمة المخزنة"
+
+msgid "Current password is invalid"
+msgstr "كلمة المرور الحالية غير صحيحة"
+
 #~ msgid "Required Settings"
 #~ msgstr "الإعدادات المطلوبة"
 

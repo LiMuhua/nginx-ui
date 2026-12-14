@@ -15443,6 +15443,23 @@ msgstr "Panel único"
 msgid "Split view"
 msgstr "Vista dividida"
 
+msgid "Confirm your current password"
+msgstr "Confirme su contraseña actual"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr ""
+"Esta cuenta no tiene ningún segundo factor configurado. Vuelva a "
+"introducir su contraseña actual para mostrar el valor almacenado."
+
+msgid "Current password"
+msgstr "Contraseña actual"
+
+msgid "Failed to reveal the stored value"
+msgstr "No se pudo mostrar el valor almacenado"
+
+msgid "Current password is invalid"
+msgstr "La contraseña actual no es válida"
+
 #~ msgid "Required Settings"
 #~ msgstr "Configuración requerida"
 

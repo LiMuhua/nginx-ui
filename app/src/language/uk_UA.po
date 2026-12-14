@@ -15324,6 +15324,21 @@ msgstr "Одна панель"
 msgid "Split view"
 msgstr "Розділений вигляд"
 
+msgid "Confirm your current password"
+msgstr "Підтвердіть поточний пароль"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr "Для цього облікового запису не зареєстровано двофакторну аутентифікацію. Введіть поточний пароль повторно, щоб показати збережене значення."
+
+msgid "Current password"
+msgstr "Поточний пароль"
+
+msgid "Failed to reveal the stored value"
+msgstr "Не вдалося показати збережене значення"
+
+msgid "Current password is invalid"
+msgstr "Невірний поточний пароль"
+
 #~ msgid "Required Settings"
 #~ msgstr "Обов'язкові налаштування"
 

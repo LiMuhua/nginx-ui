@@ -14833,6 +14833,21 @@ msgstr "단일 창"
 msgid "Split view"
 msgstr "분할 보기"
 
+msgid "Confirm your current password"
+msgstr "현재 비밀번호 확인"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr "이 계정에는 2단계 인증이 등록되어 있지 않습니다. 저장된 값을 표시하려면 현재 비밀번호를 다시 입력하세요."
+
+msgid "Current password"
+msgstr "현재 비밀번호"
+
+msgid "Failed to reveal the stored value"
+msgstr "저장된 값을 표시하지 못했습니다"
+
+msgid "Current password is invalid"
+msgstr "현재 비밀번호가 올바르지 않습니다"
+
 #~ msgid "Required Settings"
 #~ msgstr "필수 설정"
 

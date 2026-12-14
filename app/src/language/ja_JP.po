@@ -15110,6 +15110,21 @@ msgstr "シングルペイン"
 msgid "Split view"
 msgstr "分割表示"
 
+msgid "Confirm your current password"
+msgstr "現在のパスワードを確認"
+
+msgid "This account has no second factor enrolled. Re-enter your current password to reveal the stored value."
+msgstr "このアカウントには二要素認証が登録されていません。保存された値を表示するには、現在のパスワードを再入力してください。"
+
+msgid "Current password"
+msgstr "現在のパスワード"
+
+msgid "Failed to reveal the stored value"
+msgstr "保存された値の表示に失敗しました"
+
+msgid "Current password is invalid"
+msgstr "現在のパスワードが正しくありません"
+
 #~ msgid "Required Settings"
 #~ msgstr "必須設定"
 
