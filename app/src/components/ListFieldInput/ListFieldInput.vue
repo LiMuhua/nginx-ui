@@ -91,12 +91,25 @@ async function addRow() {
         </div>
       </template>
     </Draggable>
-    <div>
+    <!-- Hidden clones of the row controls reserve the same side widths, so the
+         Add button spans exactly the input column above it. -->
+    <div class="list-row list-add-row">
+      <HolderOutlined class="list-handle list-spacer" aria-hidden="true" />
       <AButton block @click="addRow">
         <template #icon>
           <PlusOutlined />
         </template>
         {{ $gettext('Add') }}
+      </AButton>
+      <AButton
+        type="text"
+        class="list-spacer"
+        tabindex="-1"
+        aria-hidden="true"
+      >
+        <template #icon>
+          <DeleteOutlined />
+        </template>
       </AButton>
     </div>
   </div>
@@ -134,6 +147,13 @@ async function addRow() {
 .list-handle:hover,
 .list-row:focus-within .list-handle {
   color: var(--ant-color-text-secondary);
+}
+
+/* Invisible stand-ins for the drag handle and remove button, so the add row
+   keeps the same column widths. */
+.list-spacer {
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .list-ghost {
