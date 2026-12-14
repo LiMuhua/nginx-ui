@@ -92,7 +92,7 @@ async function addRow() {
       </template>
     </Draggable>
     <div>
-      <AButton @click="addRow">
+      <AButton block @click="addRow">
         <template #icon>
           <PlusOutlined />
         </template>
