@@ -37,6 +37,34 @@ func (t *CertDeployTarget) Matches(certID uint64) bool {
 	return t.CertID == 0 || t.CertID == certID
 }
 
+// Outcomes of a request to reveal stored credentials.
+const (
+	// CertDeployRevealSuccess returned the requested values.
+	CertDeployRevealSuccess = "success"
+	// CertDeployRevealDenied refused the request before any value was read.
+	CertDeployRevealDenied = "denied"
+	// CertDeployRevealError failed while reading or recording the request.
+	CertDeployRevealError = "error"
+)
+
+// CertDeployReveal records one explicit request to read stored credentials of
+// a target. It keeps only metadata: who asked, for which target and fields,
+// from which address, and what the request resulted in. A revealed value is
+// never stored here.
+type CertDeployReveal struct {
+	ID        uint64    `gorm:"primary_key" json:"id"`
+	CreatedAt time.Time `json:"created_at" gorm:"index"`
+	UserID    uint64    `json:"user_id" gorm:"index"`
+	UserName  string    `json:"user_name" gorm:"size:255"`
+	TargetID  uint64    `json:"target_id" gorm:"index"`
+	Kind      string    `json:"kind" gorm:"size:64"`
+	// Fields is the JSON array of the field keys the request named.
+	Fields   string `json:"fields" gorm:"type:text"`
+	ClientIP string `json:"client_ip" gorm:"size:64"`
+	Result   string `json:"result" gorm:"size:32"`
+	Reason   string `json:"reason" gorm:"size:64"`
+}
+
 // CertDeployment records the outcome of pushing one certificate to one
 // target, after every attempt the run made.
 type CertDeployment struct {

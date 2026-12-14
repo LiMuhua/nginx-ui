@@ -42,13 +42,16 @@ var sensitiveRoutes = map[string]routeRedaction{
 	// The poll request has no file names for the conditional redaction check.
 	"GET /api/config_sync_batch/:id": redactResponse,
 
-	// Accounts and session tokens.
-	"POST /api/user/password": redactRequest,
-	"POST /api/users":         redactRequest,
-	"POST /api/users/:id":     redactRequest,
-	"PATCH /api/users/:id":    redactRequest,
-	"POST /api/setup/install": redactRequest,
-	"POST /api/token/short":   redactResponse,
+	// Accounts and session tokens. The reveal re-authentication request
+	// carries the encrypted password and the response carries the issued
+	// secure session.
+	"POST /api/user/password":                redactRequest,
+	"POST /api/user/secure_session/password": redactBoth,
+	"POST /api/users":                        redactRequest,
+	"POST /api/users/:id":                    redactRequest,
+	"PATCH /api/users/:id":                   redactRequest,
+	"POST /api/setup/install":                redactRequest,
+	"POST /api/token/short":                  redactResponse,
 
 	// The legacy MCP SSE transport answers POST /mcp_message with 202 and
 	// delivers every tool result, configuration file content included, on
@@ -135,22 +138,24 @@ var sensitiveRoutes = map[string]routeRedaction{
 
 	// The forms of plugin backed features hold credentials under names the
 	// plugin picks, so the field name check cannot be relied on.
-	"GET /api/cert_deploy_targets":        redactResponse,
-	"GET /api/cert_deploy_targets/:id":    redactResponse,
-	"POST /api/cert_deploy_targets":       redactBoth,
-	"POST /api/cert_deploy_targets/:id":   redactBoth,
-	"PATCH /api/cert_deploy_targets/:id":  redactResponse,
-	"POST /api/cert_deploy_targets/test":  redactRequest,
-	"GET /api/blocklist_sources":          redactResponse,
-	"GET /api/blocklist_sources/:id":      redactResponse,
-	"POST /api/blocklist_sources":         redactBoth,
-	"POST /api/blocklist_sources/:id":     redactBoth,
-	"PATCH /api/blocklist_sources/:id":    redactResponse,
-	"GET /api/upstream_discoveries":       redactResponse,
-	"GET /api/upstream_discoveries/:id":   redactResponse,
-	"POST /api/upstream_discoveries":      redactBoth,
-	"POST /api/upstream_discoveries/:id":  redactBoth,
-	"PATCH /api/upstream_discoveries/:id": redactResponse,
+	"GET /api/cert_deploy_targets":       redactResponse,
+	"GET /api/cert_deploy_targets/:id":   redactResponse,
+	"POST /api/cert_deploy_targets":      redactBoth,
+	"POST /api/cert_deploy_targets/:id":  redactBoth,
+	"PATCH /api/cert_deploy_targets/:id": redactResponse,
+	"POST /api/cert_deploy_targets/test": redactRequest,
+	// The reveal response carries the explicitly requested credentials.
+	"POST /api/cert_deploy_targets/:id/reveal": redactResponse,
+	"GET /api/blocklist_sources":               redactResponse,
+	"GET /api/blocklist_sources/:id":           redactResponse,
+	"POST /api/blocklist_sources":              redactBoth,
+	"POST /api/blocklist_sources/:id":          redactBoth,
+	"PATCH /api/blocklist_sources/:id":         redactResponse,
+	"GET /api/upstream_discoveries":            redactResponse,
+	"GET /api/upstream_discoveries/:id":        redactResponse,
+	"POST /api/upstream_discoveries":           redactBoth,
+	"POST /api/upstream_discoveries/:id":       redactBoth,
+	"PATCH /api/upstream_discoveries/:id":      redactResponse,
 
 	// Site health checks carry the form values of a plugin probe kind, custom
 	// request headers (often Authorization), the probe request body and URLs

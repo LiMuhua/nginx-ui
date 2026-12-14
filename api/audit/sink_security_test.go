@@ -66,6 +66,30 @@ func TestAuditSinkConfigured(t *testing.T) {
 	}))
 }
 
+// TestAuditLogRedactsSecureSessionReauth proves the password re-authentication
+// request never reaches audit storage: the route rule redacts both bodies, so
+// the synthetic payload cannot appear in an entry any sink receives.
+func TestAuditLogRedactsSecureSessionReauth(t *testing.T) {
+	server := newAuditedServer(t, func(engine *gin.Engine) {
+		engine.POST("/api/user/secure_session/password", bindAndEcho)
+	})
+
+	// A fake opaque ciphertext; the marker makes an unredacted body capture
+	// visible.
+	const syntheticCiphertext = "synthetic-secure-session-ciphertext-password"
+	body := `{"encrypted_params":"` + syntheticCiphertext + `"}`
+	server.send(t, http.MethodPost, "/api/user/secure_session/password", body)
+
+	entries := server.waitForLogs(t, 1)
+	entry := entries[0]
+	assert.Equal(t, "[sensitive request redacted]", entry["req_body"])
+	assert.Equal(t, "[sensitive response redacted]", entry["resp_body"])
+	for _, field := range []string{"req_body", "resp_body", "session_logs"} {
+		assert.NotContains(t, entry[field], syntheticCiphertext, field)
+		assert.NotContains(t, entry[field], "password", field)
+	}
+}
+
 // TestLoggingMiddlewareInstalledTwiceAuditsOnce makes a second installation
 // harmless: without the guard every request waited out the full context hold
 // and was logged twice.

@@ -167,7 +167,7 @@ func setupDB(t *testing.T) {
 	t.Cleanup(cache.Shutdown)
 
 	cosyModel.ClearCollection()
-	cosy.RegisterModels(model.User{}, model.Cert{}, model.CertDeployTarget{}, model.CertDeployment{})
+	cosy.RegisterModels(model.User{}, model.Passkey{}, model.Cert{}, model.CertDeployTarget{}, model.CertDeployment{}, model.CertDeployReveal{})
 	db := cosy.InitDB(sqlite.Open(filepath.Join(t.TempDir(), "cert-deploy.db")))
 	model.Use(db)
 	t.Cleanup(func() { model.Use(nil) })

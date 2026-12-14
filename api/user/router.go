@@ -36,6 +36,15 @@ func InitUserRouter(r *gin.RouterGroup) {
 	interactive.GET("/2fa_secure_session/passkey", BeginStart2FASecureSessionByPasskey)
 	interactive.POST("/2fa_secure_session/passkey", FinishStart2FASecureSessionByPasskey)
 
+	// A password re-authentication session is only issued to an account without
+	// a second factor; the handler refuses an enrolled account itself. The
+	// payload is encrypted like login, so the password never travels in clear.
+	interactive.POST("/user/secure_session/password",
+		middleware.RejectInDemo(),
+		middleware.EncryptedParams(),
+		StartPasswordSecureSession,
+	)
+
 	interactive.GET("/passkeys", GetPasskeyList)
 
 	o := interactive.Group("", middleware.RequireSecureSession())

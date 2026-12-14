@@ -38,6 +38,7 @@ const (
 // before proxying, so a new guard cannot be bypassed through a remote node.
 var proxyGuardAuthorizations = map[string]proxyAuthorization{
 	"RequireSecureSession":            proxySecureSession,
+	"RequireRevealStepUp":             proxySecureSession,
 	"RequireInteractiveUser":          proxyInteractiveUser,
 	"RequireVerifiedTwoFactorOrProxy": proxySecureSession | proxyVerifiedTwoFactor,
 	"RequireInteractiveUserOrProxy":   proxyInteractiveUserOrNode,
@@ -118,7 +119,7 @@ func buildProxyRouteAuthorizations() map[string]proxyAuthorization {
 	add(interactive, http.MethodGet, "settings/protected", "nodes/:id/secret", "nodes/:id/credentials", "node/credentials")
 	add(proxyInteractiveUser, http.MethodGet, "service_tokens", "mcp/tokens")
 	add(interactive, http.MethodPost, "users/:id/mfa/reset")
-	add(interactive, http.MethodPost, "auto_backup/:id/stored/restore", "nodes", "nodes/:id", "nodes/load_from_settings", "nodes/:id/credentials/rotate", "nodes/:id/auth-upgrade/retry", "users", "users/:id", "external_notifies", "external_notifies/:id", "external_notifies/test", "service_tokens", "service_tokens/:id/rotate", "mcp/tokens", "mcp/tokens/:id/rotate")
+	add(interactive, http.MethodPost, "auto_backup/:id/stored/restore", "cert_deploy_targets/:id/reveal", "nodes", "nodes/:id", "nodes/load_from_settings", "nodes/:id/credentials/rotate", "nodes/:id/auth-upgrade/retry", "users", "users/:id", "external_notifies", "external_notifies/:id", "external_notifies/test", "service_tokens", "service_tokens/:id/rotate", "mcp/tokens", "mcp/tokens/:id/rotate")
 	add(interactive, http.MethodDelete, "auto_backup/:id/stored", "nodes/:id", "node/credentials/:credential_id", "users/:id", "external_notifies/:id", "service_tokens/:id", "mcp/tokens/:id")
 	add(interactive, http.MethodPatch, "nodes/:id", "users/:id", "external_notifies/:id")
 	add(verified, http.MethodPost, "settings/nginx/control", "settings/nginx/private-key", "host/setup/keypair", "host/setup/connection", "host/setup/discover", "host/setup/diagnose", "host/setup/verify", "host/setup/host-key/scan", "host/setup/host-key/trust", "host/setup/host-key/replace")

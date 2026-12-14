@@ -52,6 +52,20 @@ func InitRouter(r *gin.RouterGroup) {
 	c.ModifyHook(validateTarget, respondTarget)
 	c.InitRouter(r)
 
+	// Revealing stored credentials is local-node only: RequireInteractiveUser
+	// refuses a node principal, so a request proxied from a controller ends
+	// here. The action needs a second factor (or, for an account without one,
+	// a password re-authentication session), a secure transport and a rate
+	// limit, and it never returns the whole configuration.
+	r.POST("/cert_deploy_targets/:id/reveal",
+		middleware.RequireInteractiveUser(),
+		middleware.RequireSecureSession(),
+		middleware.RejectInDemo(),
+		revealLocalTransport(),
+		middleware.RequireRevealStepUp(),
+		RevealTargetConfig,
+	)
+
 	// Target kinds enabled plugins offer, with the schema of their form.
 	r.GET("/cert_deploy_targets/kinds", listKinds)
 	r.GET("/cert_deploy_targets/:id/deployments", listDeployments)
@@ -75,15 +89,21 @@ type targetView struct {
 	Config  map[string]string `json:"config,omitempty"`
 	CertID  uint64            `json:"cert_id"`
 	Enabled bool              `json:"enabled"`
+	// SchemaCurrent reports whether the stored form fingerprint still
+	// matches the form the current source offers. A false value tells the
+	// editor that reveal is unavailable until every value is entered again.
+	SchemaCurrent bool `json:"schema_current"`
 }
 
 func viewOfTarget(target *model.CertDeployTarget, hideConfig bool) targetView {
+	current := deploy.ConfigSchemaFingerprint(target.Kind)
 	view := targetView{
-		Model:   target.Model,
-		Name:    target.Name,
-		Kind:    target.Kind,
-		CertID:  target.CertID,
-		Enabled: target.Enabled,
+		Model:         target.Model,
+		Name:          target.Name,
+		Kind:          target.Kind,
+		CertID:        target.CertID,
+		Enabled:       target.Enabled,
+		SchemaCurrent: current != "" && target.ConfigSchema == current,
 	}
 	if !hideConfig {
 		view.Config = deploy.RedactTargetConfig(target)

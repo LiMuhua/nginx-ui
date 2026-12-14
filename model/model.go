@@ -68,6 +68,7 @@ func GenerateAllModel() []any {
 		PluginKV{},
 		CertDeployTarget{},
 		CertDeployment{},
+		CertDeployReveal{},
 		BlocklistSource{},
 		UpstreamDiscovery{},
 	}

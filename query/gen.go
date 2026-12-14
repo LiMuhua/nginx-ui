@@ -26,6 +26,7 @@ var (
 	Cert                     *cert
 	CertAdvisoryIgnore       *certAdvisoryIgnore
 	CertAdvisoryNotice       *certAdvisoryNotice
+	CertDeployReveal         *certDeployReveal
 	CertDeployTarget         *certDeployTarget
 	CertDeployment           *certDeployment
 	Config                   *config
@@ -66,6 +67,7 @@ func SetDefault(db *gorm.DB, opts ...gen.DOOption) {
 	Cert = &Q.Cert
 	CertAdvisoryIgnore = &Q.CertAdvisoryIgnore
 	CertAdvisoryNotice = &Q.CertAdvisoryNotice
+	CertDeployReveal = &Q.CertDeployReveal
 	CertDeployTarget = &Q.CertDeployTarget
 	CertDeployment = &Q.CertDeployment
 	Config = &Q.Config
@@ -107,6 +109,7 @@ func Use(db *gorm.DB, opts ...gen.DOOption) *Query {
 		Cert:                     newCert(db, opts...),
 		CertAdvisoryIgnore:       newCertAdvisoryIgnore(db, opts...),
 		CertAdvisoryNotice:       newCertAdvisoryNotice(db, opts...),
+		CertDeployReveal:         newCertDeployReveal(db, opts...),
 		CertDeployTarget:         newCertDeployTarget(db, opts...),
 		CertDeployment:           newCertDeployment(db, opts...),
 		Config:                   newConfig(db, opts...),
@@ -149,6 +152,7 @@ type Query struct {
 	Cert                     cert
 	CertAdvisoryIgnore       certAdvisoryIgnore
 	CertAdvisoryNotice       certAdvisoryNotice
+	CertDeployReveal         certDeployReveal
 	CertDeployTarget         certDeployTarget
 	CertDeployment           certDeployment
 	Config                   config
@@ -194,6 +198,7 @@ func (q *Query) clone(db *gorm.DB) *Query {
 		Cert:                     q.Cert.clone(db),
 		CertAdvisoryIgnore:       q.CertAdvisoryIgnore.clone(db),
 		CertAdvisoryNotice:       q.CertAdvisoryNotice.clone(db),
+		CertDeployReveal:         q.CertDeployReveal.clone(db),
 		CertDeployTarget:         q.CertDeployTarget.clone(db),
 		CertDeployment:           q.CertDeployment.clone(db),
 		Config:                   q.Config.clone(db),
@@ -244,6 +249,7 @@ func (q *Query) ReplaceDB(db *gorm.DB) *Query {
 		Cert:                     q.Cert.replaceDB(db),
 		CertAdvisoryIgnore:       q.CertAdvisoryIgnore.replaceDB(db),
 		CertAdvisoryNotice:       q.CertAdvisoryNotice.replaceDB(db),
+		CertDeployReveal:         q.CertDeployReveal.replaceDB(db),
 		CertDeployTarget:         q.CertDeployTarget.replaceDB(db),
 		CertDeployment:           q.CertDeployment.replaceDB(db),
 		Config:                   q.Config.replaceDB(db),
@@ -284,6 +290,7 @@ type queryCtx struct {
 	Cert                     *certDo
 	CertAdvisoryIgnore       *certAdvisoryIgnoreDo
 	CertAdvisoryNotice       *certAdvisoryNoticeDo
+	CertDeployReveal         *certDeployRevealDo
 	CertDeployTarget         *certDeployTargetDo
 	CertDeployment           *certDeploymentDo
 	Config                   *configDo
@@ -324,6 +331,7 @@ func (q *Query) WithContext(ctx context.Context) *queryCtx {
 		Cert:                     q.Cert.WithContext(ctx),
 		CertAdvisoryIgnore:       q.CertAdvisoryIgnore.WithContext(ctx),
 		CertAdvisoryNotice:       q.CertAdvisoryNotice.WithContext(ctx),
+		CertDeployReveal:         q.CertDeployReveal.WithContext(ctx),
 		CertDeployTarget:         q.CertDeployTarget.WithContext(ctx),
 		CertDeployment:           q.CertDeployment.WithContext(ctx),
 		Config:                   q.Config.WithContext(ctx),
