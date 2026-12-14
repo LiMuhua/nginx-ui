@@ -2,6 +2,7 @@
 import type { ConfigurationField } from '@/api/plugin'
 import { PROTECTED_VALUE_PLACEHOLDER } from '@/api/settings'
 import ListFieldInput from '@/components/ListFieldInput'
+import SecretRevealButton from '@/components/SecretReveal/SecretRevealButton.vue'
 import { translatePluginText } from '@/plugin/text'
 import {
   configurationFieldControl,
@@ -19,6 +20,13 @@ import {
 // "true" or "false".
 const props = defineProps<{
   fields: ConfigurationField[]
+  /**
+   * Fetches one stored secret of a saved target after a step-up. Present only
+   * when the caller may reveal values; the plaintext never reaches the form.
+   */
+  revealSecret?: (fieldKey: string) => Promise<string>
+  /** The target the reveal handler reads, used to drop a value when the edited target changes. */
+  revealSecretTargetId?: number
 }>()
 
 const values = defineModel<Record<string, string>>({
@@ -119,13 +127,24 @@ function onList(key: string, list: string[]) {
       :secret="field.secret"
       @update:value="(list: string[]) => onList(field.key, list)"
     />
-    <AInputPassword
+    <div
       v-else-if="controlOf(field) === 'secret'"
-      :value="configurationSecretDisplayValue(values[field.key])"
-      :placeholder="isConfigurationValueRedacted(values[field.key]) ? $gettext('Leave blank will not change anything') : undefined"
-      autocomplete="new-password"
-      @update:value="(value?: string | number) => onSecret(field.key, value)"
-    />
+      class="flex items-center gap-2"
+    >
+      <AInputPassword
+        :value="configurationSecretDisplayValue(values[field.key])"
+        :placeholder="isConfigurationValueRedacted(values[field.key]) ? $gettext('Leave blank will not change anything') : undefined"
+        autocomplete="new-password"
+        class="flex-1"
+        @update:value="(value?: string | number) => onSecret(field.key, value)"
+      />
+      <SecretRevealButton
+        v-if="field.secret && props.revealSecret && props.revealSecretTargetId && isConfigurationValueRedacted(values[field.key])"
+        :field-key="field.key"
+        :target-id="props.revealSecretTargetId"
+        :reveal="props.revealSecret"
+      />
+    </div>
     <AInput
       v-else
       :value="displayValue(field.key)"

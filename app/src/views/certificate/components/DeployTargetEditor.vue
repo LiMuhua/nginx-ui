@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { CertDeployTarget } from '@/api/cert_deploy'
 import { ExperimentOutlined } from '@antdv-next/icons'
-import { testDeployTarget } from '@/api/cert_deploy'
+import { revealCertDeploySecret, testDeployTarget } from '@/api/cert_deploy'
 import PluginConfigForm from '@/components/PluginConfigForm'
 import { isConfigurationFieldEmpty } from '@/components/PluginConfigForm/configFields'
+import { useRevealStepUp } from '@/components/SecretReveal/useRevealStepUp'
+import { useSettingsStore } from '@/pinia'
 import { translatePluginText } from '@/plugin/text'
 import {
   certificateOptions,
@@ -20,6 +22,8 @@ const target = defineModel<CertDeployTarget>({ required: true })
 
 const { message } = useGlobalApp()
 const testing = ref(false)
+const revealStepUp = useRevealStepUp()
+const settings = useSettingsStore()
 
 onMounted(() => {
   loadDeployKinds(true)
@@ -63,6 +67,24 @@ watch(() => target.value.kind, value => {
   if (findDeployKind(value))
     target.value.config = sanitizeDeployConfig(value, target.value.config)
 })
+
+// Reveals exactly one stored secret of a saved target after the step-up. The
+// value is returned to the transient viewer and never written to the form.
+async function revealStoredSecret(fieldKey: string): Promise<string> {
+  await revealStepUp.ensureStepUp()
+  const values = await revealCertDeploySecret(target.value.id, [fieldKey])
+  return values[fieldKey] ?? ''
+}
+
+// Reveal needs a saved target whose form still matches the plugin schema; a
+// changed form cannot reveal values until every value is entered again. It is
+// local-node only, because the backend refuses a request proxied to a child
+// node: only the node that stores the target can reveal it.
+const revealSecret = computed(() => target.value.id > 0
+  && target.value.schema_current !== false
+  && !settings.is_remote
+  ? revealStoredSecret
+  : undefined)
 
 async function handleDryRun() {
   const missing = kind.value?.fields.find(field => field.required && isConfigurationFieldEmpty(field.type, config.value[field.key]))
@@ -120,6 +142,8 @@ async function handleDryRun() {
       v-if="kind"
       v-model="config"
       :fields="kind.fields"
+      :reveal-secret="revealSecret"
+      :reveal-secret-target-id="target.id"
     />
 
     <AFormItem

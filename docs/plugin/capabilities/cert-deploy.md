@@ -190,8 +190,15 @@ answer cannot reveal whether it matches the stored credential.
 
 Testing a saved target with a dry run sends the target id (`target_id`), so
 the host resolves the placeholders a redacted form carries without the client
-resubmitting the credentials. The host intentionally provides no endpoint that
-reveals a stored configuration value.
+resubmitting the credentials. An administrator can also read stored secret
+fields explicitly with `POST /api/cert_deploy_targets/:id/reveal`: the request
+names only declared secret fields to return, never the whole configuration.
+That endpoint works only on the node that stores the target and requires a
+step-up (a second factor such as 2FA or a passkey, or password re-entry only
+for an account without one). It allows 5 requests per minute per user and
+records audit metadata, including the requested fields, without the values.
+The response carries `Cache-Control: no-store`, and the normal list, get,
+create and update responses never return secret values.
 
 ## How Nginx UI Uses It
 

@@ -11,6 +11,12 @@ export interface CertDeployTarget extends ModelBase {
   /** The bound certificate, 0 binds every certificate. */
   cert_id: number
   enabled: boolean
+  /**
+   * Whether the stored form still matches the form the current plugin
+   * offers. When false, stored values cannot be revealed until every value
+   * is entered and saved again.
+   */
+  schema_current?: boolean
 }
 
 /** A kind of target an enabled cert.deploy plugin offers, with its form. */
@@ -32,6 +38,11 @@ export interface CertDeployment {
   message: string
   attempts: number
   created_at: string
+}
+
+/** The stored secret values one reveal request answers, keyed by config field. */
+interface CertDeployRevealResponse {
+  values: Record<string, string>
 }
 
 /** The outcome of a push someone asked for. */
@@ -87,6 +98,26 @@ export function deployCertificate(certId: number): Promise<{ data: DeployResult[
 /** Lists the targets bound to a certificate with their latest outcome. */
 export function listCertificateDeployTargets(certId: number): Promise<{ data: CertificateDeployTarget[] }> {
   return http.get(`/certs/${certId}/deploy_targets`)
+}
+
+/**
+ * Reveals the explicitly named stored secret fields of a saved target.
+ *
+ * The endpoint requires a secure session step-up, serves only the named
+ * fields and is rate limited on the node that stores the target. The answer
+ * is transient plaintext: callers must never log it, store it or write it
+ * back to the target form.
+ */
+export async function revealCertDeploySecret(targetId: number, fields: string[]): Promise<Record<string, string>> {
+  const response = await http.post<CertDeployRevealResponse>(
+    `/cert_deploy_targets/${targetId}/reveal`,
+    { fields },
+    // A 403 here explains why reveal is unavailable (insecure transport,
+    // demo mode) instead of meaning the session expired, so it must not
+    // log the user out.
+    { skipAuthRedirect: true },
+  )
+  return response.values ?? {}
 }
 
 export default certDeployTarget
