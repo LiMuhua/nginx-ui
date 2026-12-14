@@ -131,3 +131,17 @@ export async function resolveErrorMessage(error: unknown, fallback?: string): Pr
 export async function handleApiError(err: CosyError, dedupe: MessageDedupe) {
   dedupe.error(await translateError(err))
 }
+
+// The response interceptor reports every non-skipErrHandling error through the
+// message holder. Call-site catch blocks use these markers to tell an already
+// reported API failure apart from a local error they still have to surface.
+const apiErrorReported = new WeakSet<object>()
+
+export function markApiErrorReported(error: unknown): void {
+  if (error !== null && typeof error === 'object')
+    apiErrorReported.add(error)
+}
+
+export function isApiErrorReported(error: unknown): boolean {
+  return error !== null && typeof error === 'object' && apiErrorReported.has(error)
+}
