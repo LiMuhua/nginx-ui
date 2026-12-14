@@ -14,7 +14,7 @@ and scheduled tasks.
 | `host.log` | none | Write a structured log line. |
 | `host.kv.get`, `set`, `delete`, `list` | `kv` | Use the plugin's key-value store. |
 | `host.settings.get` | none | Read the plugin's current settings. |
-| `host.i18n.locale` | none | Read the interface language. |
+| `host.i18n.locale` | none | Read the node's default interface language. |
 | `host.credentials.get` | `credentials.read:<kind>` | Read a stored credential. |
 | `host.cron.register`, `unregister` | `cron` | Schedule calls at runtime. |
 | `host.notify` | `notify` | Raise a notification in Nginx UI. |
@@ -82,8 +82,11 @@ files in the plugin's data directory instead.
 
 `host.i18n.locale` returns the default interface language of the node, which
 is `en`, such as `{ "locale": "en" }`. Nginx UI keeps the interface language
-per signed in user, not per node, so a plugin cannot learn the language of the
-person a call comes from. Write notification and log texts in English, or ship
+per signed in user, not per node, so this method does not report the language
+of the person a call comes from. `deploy.push` and `deploy.validate` carry the
+triggering person's language in their optional `locale` field instead (see
+[Certificate Deployment](./capabilities/cert-deploy.md#locale)); background
+pushes omit it. Write notification and log texts in English, or ship
 translations the interface applies, see
 [Templates and Translations](./capabilities/content.md#translations).
 

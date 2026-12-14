@@ -10,6 +10,8 @@ type DeployValidateParams struct {
 	// when the target serves all certificates, when the host cannot read the
 	// certificate, or when an older host calls.
 	Certificate *DeployCertificateContext `json:"certificate,omitempty"`
+	// Locale is the UI language code of the person who triggered the call, when known.
+	Locale string `json:"locale,omitempty"`
 }
 
 // DeployCertificateContext describes the certificate a target serves, without
@@ -32,6 +34,8 @@ type DeployPushParams struct {
 	Certificate DeployCertificate `json:"certificate"`
 	// DryRun asks the plugin to check the target without changing anything.
 	DryRun bool `json:"dry_run,omitempty"`
+	// Locale is the UI language code of the person who triggered the call, when known.
+	Locale string `json:"locale,omitempty"`
 }
 
 // DeployCertificate is the certificate deploy.push carries.

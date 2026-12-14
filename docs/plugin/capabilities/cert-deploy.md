@@ -79,6 +79,7 @@ in the order they are declared, and across plugins by plugin id.
 | `certificate.chain_pem` | The intermediate certificates, issuer of the leaf first. Empty when there is none. |
 | `certificate.not_after` | Expiry of the leaf, RFC 3339. |
 | `dry_run` | Check only, see below. |
+| `locale` | Optional interface language of the person who triggered the push, see Locale below. |
 
 Concatenate `certificate_pem` and `chain_pem` when the target wants the full
 chain in one piece.
@@ -111,9 +112,10 @@ resource exists), reject a configuration with an empty required field with
 
 ## Validating
 
-`deploy.validate` has `kind`, `config` and an optional `certificate`. Check
-the configuration without contacting the target: `-32003` with `data.field`
-for the first problem, `{}` otherwise. Nginx UI calls it before saving a
+`deploy.validate` has `kind`, `config`, an optional `certificate` and an
+optional `locale` (see Locale below). Check the configuration without
+contacting the target: `-32003` with `data.field` for the first problem, `{}`
+otherwise. Nginx UI calls it before saving a
 target and does not save one it rejects.
 
 ```json
@@ -149,6 +151,18 @@ configuration alone.
 
 The check is advisory. Nginx UI re-reads the certificate file before every
 push, so a certificate replaced between a save and a push is checked then.
+
+## Locale
+
+`deploy.push` and `deploy.validate` accept an optional `locale`: one of the
+interface language codes Nginx UI ships, such as `zh_CN`, `zh_TW` or `fr_FR`.
+Nginx UI sends the language of the person who triggered a save, test or push
+when it knows it, and omits the field for the background pushes that follow an
+issuance or renewal. An empty or unknown value means English.
+
+Localize only the detail text of the `-32003` configuration error, which Nginx
+UI shows as error `55204`: keep `data.field` as the configuration key and write
+every other message in English. A plugin that ignores the field keeps working.
 
 ## Stored Values
 

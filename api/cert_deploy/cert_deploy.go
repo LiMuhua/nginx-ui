@@ -5,12 +5,14 @@ package cert_deploy
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/0xJacky/Nginx-UI/internal/cert/deploy"
 	internalmcp "github.com/0xJacky/Nginx-UI/internal/mcp"
 	"github.com/0xJacky/Nginx-UI/internal/middleware"
 	"github.com/0xJacky/Nginx-UI/internal/plugin"
+	"github.com/0xJacky/Nginx-UI/internal/translation"
 	"github.com/0xJacky/Nginx-UI/model"
 	"github.com/0xJacky/Nginx-UI/query"
 	"github.com/gin-gonic/gin"
@@ -121,6 +123,23 @@ func respondTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 	ctx.SetNextHandler(getTarget)
 }
 
+// requestLocale returns the UI language code of the person who triggered the
+// request: the X-Locale header when it names a catalog language, otherwise
+// the language of the signed in user. It returns "" when neither is known,
+// so the plugin falls back to English, and never fails the request.
+func requestLocale(c *gin.Context) string {
+	locale := strings.TrimSpace(c.GetHeader("X-Locale"))
+	if translation.IsLanguage(locale) {
+		return locale
+	}
+	if value, ok := c.Get("user"); ok {
+		if user, valid := value.(*model.User); valid && user != nil && translation.IsLanguage(user.Language) {
+			return user.Language
+		}
+	}
+	return ""
+}
+
 // validationContext describes the certificate a target serves to the
 // configuration check. A certificate the host cannot read is not a reason to
 // block a save: the check is advisory and the next push reports it.
@@ -225,9 +244,10 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 			}
 		}
 
+		locale := requestLocale(ctx.Context)
 		validateCtx, cancel := context.WithTimeout(ctx.RequestContext(), validateTimeout)
 		defer cancel()
-		if err := deploy.ValidateConfig(validateCtx, kind, config, certCtx); err != nil {
+		if err := deploy.ValidateConfig(deploy.WithLocale(validateCtx, locale), kind, config, certCtx); err != nil {
 			ctx.AbortWithError(err)
 			return
 		}
@@ -360,11 +380,12 @@ func testTarget(c *gin.Context) {
 			certCtx = validationContext(certModel)
 		}
 	}
-	if err := deploy.ValidateConfig(c.Request.Context(), req.Kind, req.Config, certCtx); err != nil {
+	requestCtx := deploy.WithLocale(c.Request.Context(), requestLocale(c))
+	if err := deploy.ValidateConfig(requestCtx, req.Kind, req.Config, certCtx); err != nil {
 		cosy.ErrHandler(c, err)
 		return
 	}
-	message, err := deploy.DryRun(c.Request.Context(), req.Kind, req.Config, req.CertID)
+	message, err := deploy.DryRun(requestCtx, req.Kind, req.Config, req.CertID)
 	if err != nil {
 		cosy.ErrHandler(c, err)
 		return
@@ -374,7 +395,7 @@ func testTarget(c *gin.Context) {
 
 // deployTarget pushes every certificate bound to a target once.
 func deployTarget(c *gin.Context) {
-	results, err := deploy.DeployTarget(c.Request.Context(), cast.ToUint64(c.Param("id")))
+	results, err := deploy.DeployTarget(deploy.WithLocale(c.Request.Context(), requestLocale(c)), cast.ToUint64(c.Param("id")))
 	if err != nil {
 		cosy.ErrHandler(c, err)
 		return
@@ -385,7 +406,7 @@ func deployTarget(c *gin.Context) {
 // deployCertificate pushes a certificate to every enabled target bound to
 // it once.
 func deployCertificate(c *gin.Context) {
-	results, err := deploy.DeployCertificate(c.Request.Context(), cast.ToUint64(c.Param("id")))
+	results, err := deploy.DeployCertificate(deploy.WithLocale(c.Request.Context(), requestLocale(c)), cast.ToUint64(c.Param("id")))
 	if err != nil {
 		cosy.ErrHandler(c, err)
 		return

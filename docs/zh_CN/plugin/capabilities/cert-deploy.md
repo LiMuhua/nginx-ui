@@ -69,6 +69,7 @@ outline: [2, 3]
 | `certificate.chain_pem` | 中间证书，叶证书的签发者在前。没有时为空。 |
 | `certificate.not_after` | 叶证书的过期时间，RFC 3339。 |
 | `dry_run` | 只检查，参见下文。 |
+| `locale` | 可选，触发推送的人使用的界面语言，参见下文“语言”。 |
 
 目标需要完整证书链时，把 `certificate_pem` 和 `chain_pem` 拼接起来。
 
@@ -88,7 +89,7 @@ outline: [2, 3]
 
 ## 校验 {#validating}
 
-`deploy.validate` 包含 `kind`、`config` 和可选的 `certificate`。在不访问目标的情况下检查配置：对第一个问题回复带 `data.field` 的 `-32003`，否则回复 `{}`。Nginx UI 在保存目标前调用它，并且不会保存被它拒绝的目标。
+`deploy.validate` 包含 `kind`、`config`、可选的 `certificate` 和可选的 `locale`（参见下文“语言”）。在不访问目标的情况下检查配置：对第一个问题回复带 `data.field` 的 `-32003`，否则回复 `{}`。Nginx UI 在保存目标前调用它，并且不会保存被它拒绝的目标。
 
 ```json
 {
@@ -111,6 +112,12 @@ outline: [2, 3]
 在配置依赖证书的地方对照证书检查这些值，例如目标提供的域名：配置中的域名不被证书覆盖时，回复 `-32003`，并在 `data.field` 中给出字段名。配置的通配符应与 DNS SAN 精确比较，普通域名应使用主机名校验，因为证书只覆盖它列出的通配符。未实现 `deploy.validate` 的插件，或只读取 `kind` 和 `config` 的旧插件仍可正常工作：Nginx UI 会退回到只检查配置。
 
 这个检查只是建议性的。Nginx UI 在每次推送前都会重新读取证书文件，因此保存与推送之间被替换的证书会在推送时接受检查。
+
+## 语言 {#locale}
+
+`deploy.push` 和 `deploy.validate` 接受可选的 `locale`：Nginx UI 内置的界面语言代码之一，例如 `zh_CN`、`zh_TW` 或 `fr_FR`。Nginx UI 在知道触发保存、测试或推送的人的语言时发送它，证书签发或续期后的后台推送不携带该字段。空值或未知值表示英语。
+
+只本地化 `-32003` 配置错误的详细文本（Nginx UI 以错误 `55204` 显示它）：`data.field` 仍使用配置字段键，其他消息一律使用英语。忽略该字段的插件仍可正常工作。
 
 ## 存储的值 {#stored-values}
 
