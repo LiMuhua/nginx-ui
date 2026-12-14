@@ -49,8 +49,8 @@ func TestRequireRevealStepUp(t *testing.T) {
 	plainSession := internaluser.SetSecureSessionID(plain.ID)
 	passkeySession := internaluser.SetSecureSessionID(passkeyUser.ID)
 
-	// The account with a second factor must prove it. Without a secure
-	// session it is refused with the second-factor hint.
+	// The account with a second factor must prove it. Every refusal carries
+	// the same generic body, whatever step-up the account would need.
 	requireReveal := func(u *model.User) gin.HandlerFunc {
 		return func(c *gin.Context) {
 			c.Set("user", u)
@@ -70,8 +70,7 @@ func TestRequireRevealStepUp(t *testing.T) {
 
 	t.Run("MFA without a secure session", func(t *testing.T) {
 		recorder := probe(user, RequireRevealStepUp())
-		require.Equal(t, http.StatusUnauthorized, recorder.Code)
-		assert.Contains(t, recorder.Body.String(), "second_factor")
+		assertRevealUnauthorized(t, recorder)
 	})
 	t.Run("MFA with a valid secure session", func(t *testing.T) {
 		recorder := probeWithHeader(user, otpSession, RequireRevealStepUp())
@@ -79,7 +78,17 @@ func TestRequireRevealStepUp(t *testing.T) {
 	})
 	t.Run("MFA with an invalid secure session", func(t *testing.T) {
 		recorder := probeWithHeader(user, "not-a-session", RequireRevealStepUp())
-		require.Equal(t, http.StatusUnauthorized, recorder.Code)
+		assertRevealUnauthorized(t, recorder)
+	})
+	t.Run("missing user", func(t *testing.T) {
+		router := gin.New()
+		router.POST("/reveal", RequireRevealStepUp(), func(c *gin.Context) {
+			c.Status(http.StatusNoContent)
+		})
+		request := httptest.NewRequest(http.MethodPost, "/reveal", nil)
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, request)
+		assertRevealUnauthorized(t, recorder)
 	})
 	t.Run("verified marker already set", func(t *testing.T) {
 		router := gin.New()
@@ -97,8 +106,7 @@ func TestRequireRevealStepUp(t *testing.T) {
 	})
 	t.Run("account without a second factor needs the password session", func(t *testing.T) {
 		recorder := probe(plain, RequireRevealStepUp())
-		require.Equal(t, http.StatusUnauthorized, recorder.Code)
-		assert.Contains(t, recorder.Body.String(), `"step_up":"password"`)
+		assertRevealUnauthorized(t, recorder)
 	})
 	t.Run("account without a second factor with its session", func(t *testing.T) {
 		recorder := probeWithHeader(plain, plainSession, RequireRevealStepUp())
@@ -106,7 +114,7 @@ func TestRequireRevealStepUp(t *testing.T) {
 	})
 	t.Run("account without a second factor with an invalid session", func(t *testing.T) {
 		recorder := probeWithHeader(plain, otpSession, RequireRevealStepUp())
-		require.Equal(t, http.StatusUnauthorized, recorder.Code)
+		assertRevealUnauthorized(t, recorder)
 	})
 	t.Run("passkey account also needs a second factor", func(t *testing.T) {
 		recorder := probeWithHeader(passkeyUser, passkeySession, RequireRevealStepUp())
@@ -127,4 +135,15 @@ func probeWithHeader(u *model.User, session string, handlers ...gin.HandlerFunc)
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
 	return recorder
+}
+
+// assertRevealUnauthorized checks every step-up refusal answers with the
+// fixed body and carries no hint about the account or the expected step-up.
+func assertRevealUnauthorized(t *testing.T, recorder *httptest.ResponseRecorder) {
+	t.Helper()
+	require.Equal(t, http.StatusUnauthorized, recorder.Code)
+	require.JSONEq(t, `{"message":"Unauthorized"}`, recorder.Body.String())
+	for _, hint := range []string{"step_up", "second_factor", "password", "secure session"} {
+		assert.NotContains(t, recorder.Body.String(), hint)
+	}
 }

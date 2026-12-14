@@ -57,12 +57,16 @@ func InitRouter(r *gin.RouterGroup) {
 	// here. The action needs a second factor (or, for an account without one,
 	// a password re-authentication session), a secure transport and a rate
 	// limit, and it never returns the whole configuration.
+	//
+	// RequireRevealStepUp verifies the secure session itself, so the route
+	// does not repeat RequireSecureSession. The transport check runs after the
+	// step-up: an unauthenticated probe must not learn from an
+	// insecure_transport refusal that the endpoint exists or what it checks.
 	r.POST("/cert_deploy_targets/:id/reveal",
 		middleware.RequireInteractiveUser(),
-		middleware.RequireSecureSession(),
 		middleware.RejectInDemo(),
-		revealLocalTransport(),
 		middleware.RequireRevealStepUp(),
+		revealLocalTransport(),
 		RevealTargetConfig,
 	)
 
@@ -194,8 +198,7 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 			// Without the values of the new kind the stored configuration
 			// would be checked against the new kind and kept, so the old
 			// credentials would change owner silently.
-			ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, "kind",
-				"changing the kind requires the values of the new kind"))
+			ctx.AbortWithError(plugin.ErrDeployKindNeedsValues)
 			return
 		}
 
@@ -205,26 +208,14 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 		case ctx.OriginModel.ID == 0:
 			// A create has no stored values a placeholder could stand for.
 			if field, ok := deploy.RedactedConfigField(ctx.Model.Config); ok {
-				ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, field,
-					"the redaction placeholder is reserved"))
+				ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployPlaceholderInvalid, field))
 				return
 			}
 		case hasConfig:
-			if ctx.OriginModel.ConfigSchema != current {
-				// The form changed since the values were saved, so a
-				// placeholder may stand for a value that stopped being secret.
-				// Restore would hand the stored value over as readable
-				// configuration, so every value must be entered again.
-				if field, ok := deploy.RedactedConfigField(ctx.Model.Config); ok {
-					ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, field,
-						"the target form changed; enter every value again"))
-					return
-				}
-			}
-			restored, conflict := deploy.RestoreRedactedConfig(ctx.OriginModel.Kind, kind, ctx.OriginModel.Config, ctx.Model.Config)
-			if conflict != nil {
-				ctx.AbortWithError(cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, conflict.Placeholder,
-					"enter it again to use it with a changed "+conflict.Changed))
+			restored, err := restoreSubmittedConfig(ctx.OriginModel.Kind, kind,
+				ctx.OriginModel.ConfigSchema, ctx.OriginModel.Config, ctx.Model.Config)
+			if err != nil {
+				ctx.AbortWithError(err)
 				return
 			}
 			ctx.Model.Config = restored
@@ -284,6 +275,56 @@ func validateTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 			}
 		}
 	})
+}
+
+// restoreSubmittedConfig resolves a submitted configuration that may echo
+// redaction placeholders against a stored target. A placeholder on a declared
+// field means the submission may not change the kind and must belong to the
+// stored form. It resolves field by field: a placeholder on a declared secret
+// keeps the stored plaintext, a placeholder on an undeclared key keeps the
+// stored legacy value, and every other submitted value is used as sent. Only
+// field keys travel in the returned errors, never values.
+func restoreSubmittedConfig(originKind, updateKind, originSchema string, stored, submitted map[string]string) (map[string]string, error) {
+	if _, carries := deploy.RedactedConfigField(submitted); carries {
+		if updateKind != originKind {
+			return nil, plugin.ErrDeployKindNeedsValues
+		}
+		// A placeholder on a key the stored kind does not declare is only the
+		// legacy echo of a redacted read. The gate counts declared placeholders
+		// so an editor that entered every declared value again can still save
+		// and repair a drifted target with a leftover legacy key.
+		if _, declaredCarries := deploy.RedactedDeclaredConfigField(originKind, submitted); declaredCarries &&
+			originSchema != deploy.ConfigSchemaFingerprint(originKind) {
+			// The form changed since the values were saved, so a placeholder
+			// may stand for a value that stopped being secret. Restore would
+			// hand the stored value over as readable configuration, so every
+			// value must be entered again.
+			return nil, plugin.ErrDeployTargetFormChanged
+		}
+	}
+
+	restored, conflict := deploy.RestoreRedactedConfig(originKind, updateKind, stored, submitted)
+	if conflict == nil {
+		return restored, nil
+	}
+	return nil, restoreConflictError(conflict)
+}
+
+// restoreConflictError maps a structural restore conflict to a localized
+// error code. The conflict carries field keys only, never values.
+func restoreConflictError(conflict *deploy.ConfigRestoreConflict) error {
+	switch conflict.Reason {
+	case deploy.RestoreConflictKindChanged:
+		return plugin.ErrDeployKindNeedsValues
+	case deploy.RestoreConflictKindUnavailable:
+		return cosy.WrapErrorWithParams(plugin.ErrDeployKindUnavailable, conflict.Kind)
+	case deploy.RestoreConflictKeyMismatch:
+		return plugin.ErrDeployTargetFormChanged
+	case deploy.RestoreConflictUndeclaredField:
+		return cosy.WrapErrorWithParams(plugin.ErrDeployFieldUndeclared, conflict.Field)
+	default:
+		return cosy.WrapErrorWithParams(plugin.ErrDeployPlaceholderInvalid, conflict.Field)
+	}
 }
 
 // listKinds returns the target kinds enabled cert.deploy plugins offer, in
@@ -369,24 +410,22 @@ func testTarget(c *gin.Context) {
 		}
 		if req.Config == nil {
 			if req.Kind != target.Kind {
-				cosy.ErrHandler(c, cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, "kind",
-					"it does not match the stored target"))
+				cosy.ErrHandler(c, plugin.ErrDeployKindNeedsValues)
 				return
 			}
 			req.Config = target.Config
 			break
 		}
-		restored, conflict := deploy.RestoreRedactedConfig(target.Kind, req.Kind, target.Config, req.Config)
-		if conflict != nil {
-			cosy.ErrHandler(c, cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, conflict.Placeholder,
-				"enter it again to use it with a changed "+conflict.Changed))
+		restored, err := restoreSubmittedConfig(target.Kind, req.Kind,
+			target.ConfigSchema, target.Config, req.Config)
+		if err != nil {
+			cosy.ErrHandler(c, err)
 			return
 		}
 		req.Config = restored
 	default:
 		if field, ok := deploy.RedactedConfigField(req.Config); ok {
-			cosy.ErrHandler(c, cosy.WrapErrorWithParams(plugin.ErrDeployConfigInvalid, field,
-				"the redaction placeholder is reserved; send target_id or every value"))
+			cosy.ErrHandler(c, cosy.WrapErrorWithParams(plugin.ErrDeployPlaceholderInvalid, field))
 			return
 		}
 	}

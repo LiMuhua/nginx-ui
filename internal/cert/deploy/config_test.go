@@ -11,12 +11,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// pairSecretKind is served with two secret fields, so a test can keep one
-// secret empty while another one is redacted.
+// pairSecretKind is served with two secret fields and one non-secret field,
+// so a test can keep one secret empty, redact both secrets and change the
+// non-secret value in one submission.
 const pairSecretKind = "plugin:test-pair-secret"
 
 var registerPairSecretSource = sync.OnceFunc(func() {
 	RegisterSource(kindListSource{{Kind: pairSecretKind, Name: "Pair Secret", Fields: []KindField{
+		{Key: "zone_id", DisplayName: "Zone ID"},
 		{Key: "token", DisplayName: "Token", Secret: true},
 		{Key: "api_token", DisplayName: "API token", Secret: true},
 	}}})
@@ -90,6 +92,26 @@ func TestRedactedConfigField(t *testing.T) {
 	require.Equal(t, "api_token", field)
 }
 
+func TestRedactedDeclaredConfigField(t *testing.T) {
+	registerFakeSource()
+	sentinel := settings.RedactedSensitiveValue
+
+	_, ok := RedactedDeclaredConfigField(testKind, nil)
+	require.False(t, ok)
+	_, ok = RedactedDeclaredConfigField("plugin:gone", map[string]string{"legacy_secret": sentinel})
+	require.False(t, ok, "an unserved kind declares no field")
+	_, ok = RedactedDeclaredConfigField(testKind, map[string]string{"legacy_secret": sentinel})
+	require.False(t, ok, "an undeclared echo is not a declared placeholder")
+
+	field, ok := RedactedDeclaredConfigField(testKind, map[string]string{
+		"legacy_secret": sentinel,
+		"api_token":     sentinel,
+		"zone_id":       "z",
+	})
+	require.True(t, ok)
+	require.Equal(t, "api_token", field)
+}
+
 func TestRestoreRedactedConfig(t *testing.T) {
 	registerFakeSource()
 	registerPairSecretSource()
@@ -98,17 +120,16 @@ func TestRestoreRedactedConfig(t *testing.T) {
 	stored := map[string]string{"zone_id": "z", "api_token": "tok"}
 
 	tests := []struct {
-		name        string
-		originKind  string
-		updateKind  string
-		stored      map[string]string
-		submitted   map[string]string
-		want        map[string]string
-		placeholder string
-		changed     string
+		name       string
+		originKind string
+		updateKind string
+		stored     map[string]string
+		submitted  map[string]string
+		want       map[string]string
+		conflict   *ConfigRestoreConflict
 	}{
 		{
-			name:       "a submission without a placeholder is used as sent",
+			name:       "a full typed submission without a placeholder is used as sent",
 			originKind: testKind,
 			updateKind: testKind,
 			stored:     stored,
@@ -116,12 +137,44 @@ func TestRestoreRedactedConfig(t *testing.T) {
 			want:       map[string]string{"zone_id": "changed", "api_token": "new"},
 		},
 		{
-			name:       "nil stays nil",
+			name:       "a partial submission without a placeholder may not omit a stored secret",
 			originKind: testKind,
 			updateKind: testKind,
 			stored:     stored,
+			submitted:  map[string]string{"zone_id": "changed"},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictKeyMismatch, Placeholder: "", Field: "api_token"},
+		},
+		{
+			name:       "a typed undeclared key without a placeholder is rejected",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     stored,
+			submitted:  map[string]string{"zone_id": "z", "api_token": "new", "extra": "typed"},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictUndeclaredField, Placeholder: "", Field: "extra"},
+		},
+		{
+			name:       "an empty stored configuration accepts declared typed keys",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     nil,
+			submitted:  map[string]string{"zone_id": "z", "api_token": "new"},
+			want:       map[string]string{"zone_id": "z", "api_token": "new"},
+		},
+		{
+			name:       "an empty stored configuration rejects a placeholder",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     nil,
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictPlaceholderInvalid, Placeholder: "api_token", Field: "api_token"},
+		},
+		{
+			name:       "an empty stored and submitted configuration stays empty",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     nil,
 			submitted:  nil,
-			want:       nil,
+			want:       map[string]string{},
 		},
 		{
 			name:       "an untouched echo keeps the stored values",
@@ -140,7 +193,7 @@ func TestRestoreRedactedConfig(t *testing.T) {
 			want:       map[string]string{"zone_id": "z", "api_token": ""},
 		},
 		{
-			name:       "an empty secret echoed beside a redacted secret restores the stored map",
+			name:       "an empty secret echoed beside a redacted secret keeps the stored map",
 			originKind: pairSecretKind,
 			updateKind: pairSecretKind,
 			stored:     map[string]string{"token": "", "api_token": "tok"},
@@ -148,40 +201,132 @@ func TestRestoreRedactedConfig(t *testing.T) {
 			want:       map[string]string{"token": "", "api_token": "tok"},
 		},
 		{
-			name:        "a kind change needs every value entered again",
-			originKind:  testKind,
-			updateKind:  "plugin:other",
-			stored:      stored,
-			submitted:   map[string]string{"zone_id": "z", "api_token": sentinel},
-			placeholder: "api_token",
-			changed:     "kind",
+			name:       "a changed non-secret value keeps the stored secret",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     stored,
+			submitted:  map[string]string{"zone_id": "changed", "api_token": sentinel},
+			want:       map[string]string{"zone_id": "changed", "api_token": "tok"},
 		},
 		{
-			name:        "a changed non-secret value needs every value entered again",
-			originKind:  testKind,
-			updateKind:  testKind,
-			stored:      stored,
-			submitted:   map[string]string{"zone_id": "changed", "api_token": sentinel},
-			placeholder: "api_token",
-			changed:     "zone_id",
+			name:       "multiple placeholders keep every stored secret",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"token": "old-token", "api_token": "tok"},
+			submitted:  map[string]string{"token": sentinel, "api_token": sentinel},
+			want:       map[string]string{"token": "old-token", "api_token": "tok"},
 		},
 		{
-			name:        "a missing key needs every value entered again",
-			originKind:  testKind,
-			updateKind:  testKind,
-			stored:      stored,
-			submitted:   map[string]string{"api_token": sentinel},
-			placeholder: "api_token",
-			changed:     "zone_id",
+			name:       "multiple placeholders follow a changed non-secret value",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"zone_id": "z", "token": "old-token", "api_token": "tok"},
+			submitted:  map[string]string{"zone_id": "z2", "token": sentinel, "api_token": sentinel},
+			want:       map[string]string{"zone_id": "z2", "token": "old-token", "api_token": "tok"},
 		},
 		{
-			name:        "an extra key needs every value entered again",
-			originKind:  testKind,
-			updateKind:  testKind,
-			stored:      stored,
-			submitted:   map[string]string{"zone_id": "z", "api_token": sentinel, "extra": sentinel},
-			placeholder: "api_token",
-			changed:     "extra",
+			name:       "a typed new secret beside a placeholder uses the new value",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"token": "old-token", "api_token": "tok"},
+			submitted:  map[string]string{"token": sentinel, "api_token": "new-token"},
+			want:       map[string]string{"token": "old-token", "api_token": "new-token"},
+		},
+		{
+			name:       "a changed non-secret value and a typed new secret keep the other stored secret",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"zone_id": "z", "token": "old-token", "api_token": "tok"},
+			submitted:  map[string]string{"zone_id": "z2", "token": "new-token", "api_token": sentinel},
+			want:       map[string]string{"zone_id": "z2", "token": "new-token", "api_token": "tok"},
+		},
+		{
+			name:       "a kind change needs every value entered again",
+			originKind: testKind,
+			updateKind: "plugin:other",
+			stored:     stored,
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictKindChanged, Placeholder: "api_token", Kind: "plugin:other"},
+		},
+		{
+			name:       "a kind change without a placeholder is used as sent",
+			originKind: testKind,
+			updateKind: "plugin:other",
+			stored:     stored,
+			submitted:  map[string]string{"zone_id": "changed", "other": "x"},
+			want:       map[string]string{"zone_id": "changed", "other": "x"},
+		},
+		{
+			name:       "a non-secret field the form clears is removed while a placeholder keeps the secret",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     stored,
+			submitted:  map[string]string{"api_token": sentinel},
+			want:       map[string]string{"api_token": "tok"},
+		},
+		{
+			name:       "a non-secret field the form adds is saved beside a placeholder",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     map[string]string{"api_token": "tok"},
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel},
+			want:       map[string]string{"zone_id": "z", "api_token": "tok"},
+		},
+		{
+			name:       "an omitted stored secret is refused instead of deleted",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"token": "old-token", "api_token": "tok"},
+			submitted:  map[string]string{"token": sentinel},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictKeyMismatch, Placeholder: "token", Field: "api_token"},
+		},
+		{
+			name:       "a typed secret the submission alone carries is added",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"token": "old-token"},
+			submitted:  map[string]string{"token": sentinel, "api_token": "new-token"},
+			want:       map[string]string{"token": "old-token", "api_token": "new-token"},
+		},
+		{
+			name:       "a placeholder the submission alone carries has no stored value",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"token": "old-token"},
+			submitted:  map[string]string{"token": sentinel, "api_token": sentinel},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictPlaceholderInvalid, Placeholder: "api_token", Field: "api_token"},
+		},
+		{
+			name:       "a typed key the kind does not declare is rejected even when the submission alone carries it",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     stored,
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel, "extra": "typed"},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictUndeclaredField, Placeholder: "api_token", Field: "extra"},
+		},
+		{
+			name:       "a placeholder key the kind does not declare is rejected even when the submission alone carries it",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     stored,
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel, "extra": sentinel},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictUndeclaredField, Placeholder: "api_token", Field: "extra"},
+		},
+		{
+			name:       "an omitted stored secret with an empty value is dropped beside a kept placeholder",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"zone_id": "z", "token": "", "api_token": "tok"},
+			submitted:  map[string]string{"zone_id": "z2", "api_token": sentinel},
+			want:       map[string]string{"zone_id": "z2", "api_token": "tok"},
+		},
+		{
+			name:       "a stored key the kind does not declare is dropped when the form leaves it out",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel},
+			want:       map[string]string{"zone_id": "z", "api_token": "tok"},
 		},
 		{
 			name:       "unchanged placeholders and non-secret values restore the stored map",
@@ -192,75 +337,98 @@ func TestRestoreRedactedConfig(t *testing.T) {
 			want:       map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": "tok"},
 		},
 		{
-			name:        "a guess for a key the schema does not declare is rejected without comparison",
-			originKind:  testKind,
-			updateKind:  testKind,
-			stored:      map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
-			submitted:   map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": "old"},
-			placeholder: "api_token",
-			changed:     "legacy_secret",
+			name:       "a guess for a key the schema does not declare is rejected without comparison",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": "old"},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictUndeclaredField, Placeholder: "api_token", Field: "legacy_secret"},
 		},
 		{
-			name:        "a different guess for a key the schema does not declare is rejected the same way",
-			originKind:  testKind,
-			updateKind:  testKind,
-			stored:      map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
-			submitted:   map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": "other"},
-			placeholder: "api_token",
-			changed:     "legacy_secret",
+			name:       "a different guess for a key the schema does not declare is rejected the same way",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": "other"},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictUndeclaredField, Placeholder: "api_token", Field: "legacy_secret"},
 		},
 		{
-			name:        "an empty undeclared key of a served kind is still rejected",
-			originKind:  testKind,
-			updateKind:  testKind,
-			stored:      map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": ""},
-			submitted:   map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": ""},
-			placeholder: "api_token",
-			changed:     "legacy_secret",
+			name:       "an empty undeclared key of a served kind is still rejected",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": ""},
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": ""},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictUndeclaredField, Placeholder: "api_token", Field: "legacy_secret"},
 		},
 		{
-			name:       "an unserved kind keeps its visible empty values",
+			name:       "an echoed placeholder on an undeclared key keeps the stored legacy value",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
+			submitted:  map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": sentinel},
+			want:       map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"},
+		},
+		{
+			name:       "a placeholder in a non-secret field is rejected",
+			originKind: testKind,
+			updateKind: testKind,
+			stored:     map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": "tok"},
+			submitted:  map[string]string{"zone_id": "z", "tags": sentinel, "api_token": "new-token"},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictPlaceholderInvalid, Placeholder: "tags", Field: "tags"},
+		},
+		{
+			name:       "the conflict names the first placeholder in key order",
+			originKind: pairSecretKind,
+			updateKind: pairSecretKind,
+			stored:     map[string]string{"zone_id": "z", "api_token": "tok"},
+			submitted:  map[string]string{"api_token": sentinel, "zone_id": sentinel},
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictPlaceholderInvalid, Placeholder: "api_token", Field: "zone_id"},
+		},
+		{
+			name:       "the stored kind must still be served",
 			originKind: "plugin:gone",
 			updateKind: "plugin:gone",
 			stored:     map[string]string{"api_secret": "tok", "empty": ""},
 			submitted:  map[string]string{"api_secret": sentinel, "empty": ""},
-			want:       map[string]string{"api_secret": "tok", "empty": ""},
-		},
-		{
-			name:        "an explicitly entered secret is rejected while placeholders remain",
-			originKind:  testKind,
-			updateKind:  testKind,
-			stored:      map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": "tok"},
-			submitted:   map[string]string{"zone_id": "z", "tags": sentinel, "api_token": "new-token"},
-			placeholder: "tags",
-			changed:     "api_token",
+			conflict:   &ConfigRestoreConflict{Reason: RestoreConflictKindUnavailable, Placeholder: "api_secret", Kind: "plugin:gone"},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got, conflict := RestoreRedactedConfig(tt.originKind, tt.updateKind, tt.stored, tt.submitted)
-			if tt.changed == "" {
+			if tt.conflict == nil {
 				require.Nil(t, conflict)
 				assert.Equal(t, tt.want, got)
 				return
 			}
 			require.NotNil(t, conflict)
-			assert.Equal(t, tt.placeholder, conflict.Placeholder)
-			assert.Equal(t, tt.changed, conflict.Changed)
+			assert.Equal(t, tt.conflict, conflict)
 			assert.Nil(t, got)
 		})
 	}
 
-	// A guess equal to the stored secret and a guess that differs must be
-	// indistinguishable, or the answer confirms a guessed credential.
-	t.Run("a secret guess never confirms equality", func(t *testing.T) {
-		secretStored := map[string]string{"zone_id": "z", "tags": `["a"]`, "api_token": "tok"}
+	// A typed secret is used as sent and never compared with the stored one;
+	// an equal guess and a different guess behave identically.
+	t.Run("a typed secret is never compared with the stored one", func(t *testing.T) {
+		secretStored := map[string]string{"token": "old-token", "api_token": "tok"}
 		for _, guess := range []string{"tok", "wrong"} {
+			got, conflict := RestoreRedactedConfig(pairSecretKind, pairSecretKind, secretStored,
+				map[string]string{"token": sentinel, "api_token": guess})
+			assert.Nil(t, conflict)
+			assert.Equal(t, map[string]string{"token": "old-token", "api_token": guess}, got)
+		}
+	})
+
+	// A guess for a field that may not carry a submitted value is rejected
+	// without comparing it with the stored one: both guesses behave alike.
+	t.Run("an undeclared guess never confirms equality", func(t *testing.T) {
+		secretStored := map[string]string{"zone_id": "z", "api_token": "tok", "legacy_secret": "old"}
+		for _, guess := range []string{"old", "wrong"} {
 			got, conflict := RestoreRedactedConfig(testKind, testKind, secretStored,
-				map[string]string{"zone_id": sentinel, "tags": `["a"]`, "api_token": guess})
+				map[string]string{"zone_id": "z", "api_token": sentinel, "legacy_secret": guess})
 			assert.Nil(t, got)
-			assert.Equal(t, &ConfigRestoreConflict{Placeholder: "zone_id", Changed: "api_token"}, conflict)
+			assert.Equal(t, &ConfigRestoreConflict{Reason: RestoreConflictUndeclaredField, Placeholder: "api_token", Field: "legacy_secret"}, conflict)
 		}
 	})
 }

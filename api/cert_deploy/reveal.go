@@ -102,7 +102,8 @@ func RevealTargetConfig(c *gin.Context) {
 
 	// The route guard sets this marker. Checking it here as well keeps the
 	// handler from reading values if the guard is ever dropped from the chain.
-	if !middleware.VerifiedSecureSession(c, "A verified secure session is required to reveal this value") {
+	// The refusal repeats the guard's generic body, never a step-up hint.
+	if !middleware.VerifiedSecureSession(c, middleware.RevealUnauthorizedMessage) {
 		return
 	}
 

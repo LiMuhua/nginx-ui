@@ -276,7 +276,7 @@ func TestDeploySourceThroughTheRegistry(t *testing.T) {
 	}
 
 	// Required fields are checked before the plugin is asked.
-	assertCosyCode(t, deploy.ValidateConfig(t.Context(), "plugin:mycdn", map[string]string{}, nil), plugin.ErrDeployConfigInvalid)
+	assertCosyCode(t, deploy.ValidateConfig(t.Context(), "plugin:mycdn", map[string]string{}, nil), plugin.ErrDeployFieldRequired)
 	if len(caller.methodCalls(protocol.MethodDeployValidate)) != 0 {
 		t.Fatal("the plugin was asked although a required field is empty")
 	}

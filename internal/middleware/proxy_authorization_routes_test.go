@@ -79,6 +79,9 @@ func TestProxyAuthorizationCoversRegisteredRouteGuards(t *testing.T) {
 			hasSecure, hasInteractive, hasVerified := false, false, false
 			for _, name := range handlerNames {
 				hasSecure = hasSecure || strings.Contains(name, "middleware.RequireSecureSession.")
+				// RequireRevealStepUp verifies the secure session itself and
+				// maps to the same proxy policy, so it is a secure check too.
+				hasSecure = hasSecure || strings.Contains(name, "middleware.RequireRevealStepUp.")
 				hasInteractive = hasInteractive || strings.Contains(name, "middleware.RequireInteractiveUser.")
 				hasVerified = hasVerified || strings.Contains(name, "middleware.RequireVerifiedTwoFactorOrProxy.")
 			}

@@ -175,18 +175,43 @@ redaction placeholder `__NGINX_UI_REDACTED__`.
 A target remembers the form it was saved with. When the form changes (a field
 is added, removed or retyped, its secret flag changes, or another plugin serves
 the kind), every non-empty value, not only the secrets, reads as the
-placeholder, and a save requires entering every value again. This keeps a
-value that stopped being secret from becoming readable.
+placeholder, and a save requires entering every declared value again. This
+keeps a value that stopped being secret from becoming readable.
 
-An edit may echo those placeholders back only while the kind and every
-declared non-secret value stay unchanged; the host then keeps the stored
-credentials. Changing the kind requires entering every value of the new kind,
-and a different non-secret value requires every credential to be entered
-again, since the host cannot tell which target the stored values belong to.
+An edit may echo placeholders only for declared secret fields of the stored
+kind, and only while the target form is still the one the values were saved
+with. The host resolves each placeholder to the stored plaintext and uses
+every other submitted value as sent, so a changed non-secret value and an
+explicitly typed new secret apply while the credentials the editor left as
+placeholders keep their stored value.
 
-A value submitted for a secret or an undeclared field instead of its
-placeholder is rejected without comparing it with the stored value, so the
-answer cannot reveal whether it matches the stored credential.
+The submission need not repeat the stored fields, with or without
+placeholders. A declared field the form adds is saved, and a placeholder on
+such a field is refused because there is no stored value it could stand for.
+A declared non-secret field the form leaves out is cleared, and a stored key
+the kind no longer declares is dropped when the form leaves it out. A
+declared secret field the form leaves out is refused instead of deleting the
+credential when it has a stored value, since an editor echoes the placeholder
+for every stored secret; one with an empty stored value is dropped like an
+empty non-secret field. Changing the kind requires entering every value of
+the new kind.
+
+A placeholder echoed for a key the stored configuration carries and the kind
+does not declare is the echo of a redacted read, not a submitted value: it
+keeps the stored value. Leave the key out to drop the stored value.
+
+::: warning
+Stored credentials follow the non-secret destination fields an edit changes:
+keeping a placeholder while changing the zone, endpoint or region keeps the
+same secret and points it at the new destination. A credential is replaced
+only when someone explicitly types a new value, so type a destination's own
+credential instead of keeping the placeholder when a target changes owner.
+:::
+
+A value submitted for a field the kind does not declare, a placeholder with
+no stored value behind it, or a placeholder on a non-secret field, is
+rejected without comparing it with the stored value, so the answer cannot
+reveal whether it matches the stored credential.
 
 Testing a saved target with a dry run sends the target id (`target_id`), so
 the host resolves the placeholders a redacted form carries without the client

@@ -127,6 +127,17 @@ func revealAuditRows(t *testing.T) []model.CertDeployReveal {
 	return rows
 }
 
+// assertRevealUnauthorized checks a missing or invalid step-up answers with
+// the fixed body and carries no hint about the account or the route checks.
+func assertRevealUnauthorized(t *testing.T, recorder *httptest.ResponseRecorder) {
+	t.Helper()
+	require.Equal(t, http.StatusUnauthorized, recorder.Code, recorder.Body.String())
+	require.JSONEq(t, `{"message":"Unauthorized"}`, recorder.Body.String())
+	for _, hint := range []string{"step_up", "second_factor", "password", "insecure_transport"} {
+		assert.NotContains(t, recorder.Body.String(), hint)
+	}
+}
+
 func TestRevealTargetConfigTransportAndStepUp(t *testing.T) {
 	setupRevealTest(t)
 	target := createRevealTarget(t, "cdn", map[string]string{"zone_id": "z", "api_token": "stored-token"})
@@ -141,11 +152,16 @@ func TestRevealTargetConfigTransportAndStepUp(t *testing.T) {
 		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 		assert.Equal(t, "stored-token", revealValues(t, recorder)["api_token"])
 	})
-	t.Run("plain HTTP from a remote peer is refused", func(t *testing.T) {
+	t.Run("plain HTTP from a remote peer is refused after the step-up", func(t *testing.T) {
 		revealRateLimiter.reset()
 		recorder := postReveal(routerWithUser(mfaUser), target.ID, revealBody(t, "api_token"), mfaSession, revealTestRemoteAddr, false)
 		require.Equal(t, http.StatusForbidden, recorder.Code, recorder.Body.String())
 		assert.Contains(t, recorder.Body.String(), "insecure_transport")
+	})
+	t.Run("plain HTTP without a step-up stays generic", func(t *testing.T) {
+		revealRateLimiter.reset()
+		recorder := postReveal(routerWithUser(mfaUser), target.ID, revealBody(t, "api_token"), "", revealTestRemoteAddr, false)
+		assertRevealUnauthorized(t, recorder)
 	})
 	t.Run("plain HTTP from loopback is allowed", func(t *testing.T) {
 		revealRateLimiter.reset()
@@ -160,18 +176,17 @@ func TestRevealTargetConfigTransportAndStepUp(t *testing.T) {
 	t.Run("MFA without a secure session is refused", func(t *testing.T) {
 		revealRateLimiter.reset()
 		recorder := postReveal(routerWithUser(mfaUser), target.ID, revealBody(t, "api_token"), "", revealTestRemoteAddr, true)
-		require.Equal(t, http.StatusUnauthorized, recorder.Code, recorder.Body.String())
+		assertRevealUnauthorized(t, recorder)
 	})
 	t.Run("MFA with an invalid secure session is refused", func(t *testing.T) {
 		revealRateLimiter.reset()
 		recorder := postReveal(routerWithUser(mfaUser), target.ID, revealBody(t, "api_token"), "invalid", revealTestRemoteAddr, true)
-		require.Equal(t, http.StatusUnauthorized, recorder.Code, recorder.Body.String())
+		assertRevealUnauthorized(t, recorder)
 	})
 	t.Run("account without a second factor must re-authenticate", func(t *testing.T) {
 		revealRateLimiter.reset()
 		recorder := postReveal(routerWithUser(plainUser), target.ID, revealBody(t, "api_token"), "", revealTestRemoteAddr, true)
-		require.Equal(t, http.StatusUnauthorized, recorder.Code, recorder.Body.String())
-		assert.Contains(t, recorder.Body.String(), `"step_up":"password"`)
+		assertRevealUnauthorized(t, recorder)
 	})
 	t.Run("password re-authentication session unlocks reveal", func(t *testing.T) {
 		revealRateLimiter.reset()
@@ -183,6 +198,37 @@ func TestRevealTargetConfigTransportAndStepUp(t *testing.T) {
 // routerWithUser keeps the user fixed for one reveal request.
 func routerWithUser(user *model.User) http.Handler {
 	return newRevealRouter(nil, user)
+}
+
+// An unauthenticated crafted request must learn nothing beyond the refusal:
+// no transport hint, no step-up hint and no target lookup.
+func TestRevealAnonymousRequestsStayGeneric(t *testing.T) {
+	setupRevealTest(t)
+	target := createRevealTarget(t, "cdn", map[string]string{"zone_id": "z", "api_token": "stored-token"})
+
+	// No user, no session, plain HTTP from a remote peer and a target id that
+	// does not exist. The step-up refuses before the transport check and the
+	// handler, so every anonymous probe reads the same answer.
+	recorder := postReveal(newRevealRouter(nil, nil), target.ID+1000, revealBody(t, "api_token"), "", revealTestRemoteAddr, false)
+	assertRevealUnauthorized(t, recorder)
+	assert.Empty(t, revealAuditRows(t), "the refusal happens before the handler reads or audits the target")
+}
+
+// The handler repeats the marker check as defense in depth and answers with
+// the same fixed body when the route guard is absent.
+func TestRevealHandlerDefenseUsesGenericBody(t *testing.T) {
+	setupRevealTest(t)
+	user := createRevealUser(t, "admin", true)
+	router := gin.New()
+	router.Use(func(c *gin.Context) {
+		c.Set("user", user)
+		c.Next()
+	})
+	router.POST("/cert_deploy_targets/:id/reveal", RevealTargetConfig)
+
+	recorder := postReveal(router, 1, revealBody(t, "api_token"), "", revealTestRemoteAddr, true)
+	assertRevealUnauthorized(t, recorder)
+	assert.Empty(t, revealAuditRows(t), "the marker check runs before any target read")
 }
 
 func TestRevealTargetConfigOnlyReturnsRequestedSecretFields(t *testing.T) {
