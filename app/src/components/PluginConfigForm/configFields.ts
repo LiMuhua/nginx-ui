@@ -80,6 +80,71 @@ export function configurationSecretDisplayValue(value?: string): string | undefi
   return value
 }
 
+/** The mask a stored secret shows while its plaintext is hidden, so the input never looks empty. */
+export const CONFIGURATION_SECRET_MASKED_PLACEHOLDER = '••••••••'
+
+/** What an empty secret input tells the user: only a stored redacted value shows a mask. */
+export type ConfigurationSecretPlaceholderKind = 'masked' | undefined
+
+/**
+ * Picks the placeholder kind for a secret input. An empty or typed field shows
+ * no hint: "leave blank" would mislead an unsaved required field, where nothing
+ * is stored yet.
+ */
+export function configurationSecretPlaceholderKind(value?: string): ConfigurationSecretPlaceholderKind {
+  if (isConfigurationValueRedacted(value))
+    return 'masked'
+  return undefined
+}
+
+/**
+ * Inline value of a secret input. A revealed plaintext replaces the masked
+ * echo in the same input; the form model keeps the placeholder until the user
+ * edits the field.
+ */
+export function configurationSecretDisplayText(
+  stored: string | undefined,
+  plaintext: string,
+  isRevealed: boolean,
+): string | undefined {
+  return isRevealed
+    ? plaintext
+    : configurationSecretDisplayValue(stored)
+}
+
+/**
+ * How the built-in visibility toggle of a secret input behaves. A redacted
+ * value uses the reveal flow only when it is available; without it the eye is
+ * hidden, so the control never shows an eye that cannot work. A value the user
+ * typed toggles locally as usual.
+ */
+export type ConfigurationSecretToggleMode = 'builtin' | 'reveal' | 'hidden'
+
+/** Picks the visibility toggle mode of a secret input from its redaction and reveal availability. */
+export function configurationSecretToggleMode(
+  redacted: boolean,
+  revealAvailable: boolean,
+): ConfigurationSecretToggleMode {
+  if (!redacted)
+    return 'builtin'
+  return revealAvailable
+    ? 'reveal'
+    : 'hidden'
+}
+
+/**
+ * Whether a secret input must stay read-only while a revealed plaintext or a
+ * pending reveal is on screen. A read-only input cannot emit its native text,
+ * so the plaintext never reaches the form model through an edit.
+ */
+export function configurationSecretInputReadonly(
+  mode: ConfigurationSecretToggleMode,
+  isVisible: boolean,
+  isLoading: boolean,
+): boolean {
+  return mode === 'reveal' && (isVisible || isLoading)
+}
+
 /** Applies a masked input edit. A blank value keeps a stored placeholder, so an untouched echo does not clear the stored credential. */
 export function updateConfigurationSecretValue(
   current: string | undefined,

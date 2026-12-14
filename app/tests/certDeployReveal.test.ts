@@ -71,6 +71,47 @@ describe('createTransientReveal', () => {
     expect(reveal.visible.value).toBe(false)
   })
 
+  test('a later attempt discards the response of an earlier one', () => {
+    const { timer } = fakeTimer()
+    const reveal = createTransientReveal({ timer })
+
+    const first = reveal.begin()
+    const second = reveal.begin()
+
+    expect(reveal.show(first, 'tok_live_old')).toBe(false)
+    expect(reveal.show(second, 'tok_live_new')).toBe(true)
+    expect(reveal.value.value).toBe('tok_live_new')
+    expect(reveal.visible.value).toBe(true)
+  })
+
+  test('a failure of an earlier attempt does not finish the current one', () => {
+    const { timer } = fakeTimer()
+    const reveal = createTransientReveal({ timer })
+
+    const first = reveal.begin()
+    const second = reveal.begin()
+
+    expect(reveal.fail(first)).toBe(false)
+    expect(reveal.loading.value).toBe(true)
+    expect(reveal.fail(second)).toBe(true)
+    expect(reveal.loading.value).toBe(false)
+  })
+
+  test('hide clears loading of an in-flight attempt', () => {
+    const { timer } = fakeTimer()
+    const reveal = createTransientReveal({ timer })
+
+    const attempt = reveal.begin()
+    expect(reveal.loading.value).toBe(true)
+
+    reveal.hide()
+
+    expect(reveal.loading.value).toBe(false)
+    expect(reveal.show(attempt, 'tok_live_abcdef')).toBe(false)
+    expect(reveal.value.value).toBe('')
+    expect(reveal.visible.value).toBe(false)
+  })
+
   test('changing target or field clears a displayed value', () => {
     const { timer } = fakeTimer()
     const reveal = createTransientReveal({ timer })

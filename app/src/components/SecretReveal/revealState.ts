@@ -16,7 +16,7 @@ const defaultTimer: RevealTimer = {
 }
 
 export interface TransientReveal {
-  /** The revealed plaintext; empty unless the popover shows it. */
+  /** The revealed plaintext; empty while it is hidden. */
   value: ShallowRef<string>
   visible: Ref<boolean>
   loading: Ref<boolean>
@@ -24,19 +24,19 @@ export interface TransientReveal {
   begin: () => number
   /** Shows the value of the current attempt and schedules its expiry. */
   show: (attempt: number, next: string) => boolean
-  /** Marks the current attempt as finished without a value. */
-  fail: (attempt: number) => void
-  /** Drops the value, cancels the expiry and closes the popover. */
+  /** Marks the current attempt as finished without a value; a stale attempt is ignored. Returns whether the attempt was current. */
+  fail: (attempt: number) => boolean
+  /** Drops the value, cancels the expiry and hides it in the input. */
   hide: () => void
   /** Hides the value for good; also runs when the owning scope is disposed. */
   dispose: () => void
 }
 
 /**
- * Keeps one revealed secret only while its popover is visible. The value lives
- * in a shallow ref for the shortest practical time: hiding, expiring, changing
- * target or field, or unmounting clears it and cancels the expiry timer. A
- * response that arrives after a later attempt or a hide is discarded.
+ * Keeps one revealed secret only while it is displayed in the input. The value
+ * lives in a shallow ref for the shortest practical time: hiding, expiring,
+ * changing target or field, or unmounting clears it and cancels the expiry
+ * timer. A response that arrives after a later attempt or a hide is discarded.
  */
 export function createTransientReveal(options: { durationMs?: number, timer?: RevealTimer } = {}): TransientReveal {
   const durationMs = options.durationMs ?? REVEAL_SECRET_HIDE_MS
@@ -86,8 +86,10 @@ export function createTransientReveal(options: { durationMs?: number, timer?: Re
   }
 
   function fail(current: number) {
-    if (current === attempt)
-      loading.value = false
+    if (current !== attempt)
+      return false
+    loading.value = false
+    return true
   }
 
   function dispose() {

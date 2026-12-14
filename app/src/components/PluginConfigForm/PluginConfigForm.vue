@@ -2,12 +2,10 @@
 import type { ConfigurationField } from '@/api/plugin'
 import { PROTECTED_VALUE_PLACEHOLDER } from '@/api/settings'
 import ListFieldInput from '@/components/ListFieldInput'
-import SecretRevealButton from '@/components/SecretReveal/SecretRevealButton.vue'
+import SecretRevealInput from '@/components/SecretReveal/SecretRevealInput.vue'
 import { translatePluginText } from '@/plugin/text'
 import {
   configurationFieldControl,
-  configurationSecretDisplayValue,
-  isConfigurationValueRedacted,
   parseConfigurationList,
   serializeConfigurationList,
   updateConfigurationSecretValue,
@@ -127,24 +125,14 @@ function onList(key: string, list: string[]) {
       :secret="field.secret"
       @update:value="(list: string[]) => onList(field.key, list)"
     />
-    <div
+    <SecretRevealInput
       v-else-if="controlOf(field) === 'secret'"
-      class="flex items-center gap-2"
-    >
-      <AInputPassword
-        :value="configurationSecretDisplayValue(values[field.key])"
-        :placeholder="isConfigurationValueRedacted(values[field.key]) ? $gettext('Leave blank will not change anything') : undefined"
-        autocomplete="new-password"
-        class="flex-1"
-        @update:value="(value?: string | number) => onSecret(field.key, value)"
-      />
-      <SecretRevealButton
-        v-if="field.secret && props.revealSecret && props.revealSecretTargetId && isConfigurationValueRedacted(values[field.key])"
-        :field-key="field.key"
-        :target-id="props.revealSecretTargetId"
-        :reveal="props.revealSecret"
-      />
-    </div>
+      :field-key="field.key"
+      :value="values[field.key]"
+      :target-id="props.revealSecretTargetId"
+      :reveal="props.revealSecret"
+      @update:value="(value?: string | number) => onSecret(field.key, value)"
+    />
     <AInput
       v-else
       :value="displayValue(field.key)"

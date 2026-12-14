@@ -1,8 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { PROTECTED_VALUE_PLACEHOLDER } from '@/api/settings'
 import {
+  CONFIGURATION_SECRET_MASKED_PLACEHOLDER,
   configurationFieldControl,
+  configurationSecretDisplayText,
   configurationSecretDisplayValue,
+  configurationSecretInputReadonly,
+  configurationSecretPlaceholderKind,
+  configurationSecretToggleMode,
   isConfigurationFieldEmpty,
   isConfigurationValueRedacted,
   parseConfigurationList,
@@ -99,6 +104,62 @@ describe('configurationSecretDisplayValue', () => {
     expect(configurationSecretDisplayValue(PROTECTED_VALUE_PLACEHOLDER)).toBe('')
     expect(configurationSecretDisplayValue('["a","b"]')).toBe('["a","b"]')
     expect(configurationSecretDisplayValue()).toBeUndefined()
+  })
+})
+
+describe('configurationSecretPlaceholderKind', () => {
+  test('masks a stored redacted value so the input never looks empty', () => {
+    expect(configurationSecretPlaceholderKind(PROTECTED_VALUE_PLACEHOLDER)).toBe('masked')
+    expect(CONFIGURATION_SECRET_MASKED_PLACEHOLDER).toBe('••••••••')
+  })
+
+  test('shows no hint for an empty or typed value', () => {
+    expect(configurationSecretPlaceholderKind()).toBeUndefined()
+    expect(configurationSecretPlaceholderKind('')).toBeUndefined()
+    expect(configurationSecretPlaceholderKind('typed-secret')).toBeUndefined()
+  })
+})
+
+describe('configurationSecretDisplayText', () => {
+  test('shows the plaintext inline only while revealed', () => {
+    expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, 'tok_live_abcdef', true)).toBe('tok_live_abcdef')
+    expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, 'tok_live_abcdef', false)).toBe('')
+  })
+
+  test('keeps the form model on the placeholder until the user edits', () => {
+    const model = { api_token: PROTECTED_VALUE_PLACEHOLDER }
+    expect(configurationSecretDisplayText(model.api_token, 'tok_live_abcdef', true)).toBe('tok_live_abcdef')
+    expect(model.api_token).toBe(PROTECTED_VALUE_PLACEHOLDER)
+    expect(updateConfigurationSecretValue(model.api_token, '')).toBe(PROTECTED_VALUE_PLACEHOLDER)
+    expect(updateConfigurationSecretValue(model.api_token, 'replacement')).toBe('replacement')
+  })
+})
+
+describe('configurationSecretToggleMode', () => {
+  test('uses the reveal flow for a redacted value when reveal is available', () => {
+    expect(configurationSecretToggleMode(true, true)).toBe('reveal')
+  })
+
+  test('hides the eye for a redacted value when reveal is unavailable', () => {
+    expect(configurationSecretToggleMode(true, false)).toBe('hidden')
+  })
+
+  test('keeps the local show and mask toggle for a typed value', () => {
+    expect(configurationSecretToggleMode(false, true)).toBe('builtin')
+    expect(configurationSecretToggleMode(false, false)).toBe('builtin')
+  })
+})
+
+describe('configurationSecretInputReadonly', () => {
+  test('locks the input while a plaintext or a pending reveal is shown', () => {
+    expect(configurationSecretInputReadonly('reveal', true, false)).toBe(true)
+    expect(configurationSecretInputReadonly('reveal', false, true)).toBe(true)
+  })
+
+  test('leaves the input editable when no reveal is displayed or pending', () => {
+    expect(configurationSecretInputReadonly('reveal', false, false)).toBe(false)
+    expect(configurationSecretInputReadonly('builtin', true, true)).toBe(false)
+    expect(configurationSecretInputReadonly('hidden', true, true)).toBe(false)
   })
 })
 
