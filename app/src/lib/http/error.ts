@@ -1,5 +1,5 @@
 import type { CosyError, CosyErrorRecord } from './types'
-import { message } from 'antdv-next'
+import { message, notification } from 'antdv-next'
 
 const errors: Record<string, CosyErrorRecord> = {}
 
@@ -54,6 +54,32 @@ export function registerError(scope: string, record: CosyErrorRecord) {
   errors[scope] = record
 }
 
+/** Loggable shape of a request failure: no config, request, response body or headers. */
+export interface RequestErrorSummary {
+  status?: unknown
+  code?: unknown
+  message?: unknown
+}
+
+/** Summarizes any thrown request failure without its credentials-carrying Axios config. */
+export function summarizeRequestError(error: unknown): RequestErrorSummary {
+  if (!error || typeof error !== 'object') {
+    return {
+      message: String(error),
+    }
+  }
+  const candidate = error as {
+    code?: unknown
+    message?: unknown
+    response?: { status?: unknown }
+  }
+  return {
+    status: candidate.response?.status,
+    code: candidate.code,
+    message: candidate.message,
+  }
+}
+
 // Add new dedupe utility
 interface MessageDedupe {
   error: (content: string, duration?: number) => void
@@ -73,6 +99,20 @@ export function useMessageDedupe(interval = 5000): MessageDedupe {
         // generic 'Failed to save data' covered the plugin field errors.
         // Sharing the static holder stacks the notices. Remove this when curd
         // accepts a message instance or an onSaveError hook.
+        //
+        // A toast truncates long text and cannot be closed, so route long
+        // failures to a persistent, closable notification instead.
+        if (content.length > 80) {
+          notification.error({
+            title: $gettext('Server error'),
+            description: content,
+            placement: 'bottomRight',
+            duration: false,
+            closable: true,
+            style: { width: '360px' },
+          })
+          return
+        }
         message.error(content, duration)
       }
     },
