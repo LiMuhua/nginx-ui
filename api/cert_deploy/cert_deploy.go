@@ -5,7 +5,6 @@ package cert_deploy
 import (
 	"context"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/0xJacky/Nginx-UI/internal/cert/deploy"
@@ -149,16 +148,17 @@ func respondTarget(ctx *cosy.Ctx[model.CertDeployTarget]) {
 
 // requestLocale returns the UI language code of the person who triggered the
 // request: the X-Locale header when it names a catalog language, otherwise
-// the language of the signed in user. It returns "" when neither is known,
-// so the plugin falls back to English, and never fails the request.
+// the language of the signed in user. Both are normalized to the exact catalog
+// code, so a client may send zh-CN or a padded zh_CN and the plugin still
+// receives zh_CN. It returns "" when neither is known, so the plugin falls
+// back to English, and never fails the request.
 func requestLocale(c *gin.Context) string {
-	locale := strings.TrimSpace(c.GetHeader("X-Locale"))
-	if translation.IsLanguage(locale) {
+	if locale := translation.NormalizeLanguage(c.GetHeader("X-Locale")); locale != "" {
 		return locale
 	}
 	if value, ok := c.Get("user"); ok {
-		if user, valid := value.(*model.User); valid && user != nil && translation.IsLanguage(user.Language) {
-			return user.Language
+		if user, valid := value.(*model.User); valid && user != nil {
+			return translation.NormalizeLanguage(user.Language)
 		}
 	}
 	return ""

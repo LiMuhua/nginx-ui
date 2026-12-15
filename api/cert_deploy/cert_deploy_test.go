@@ -536,16 +536,45 @@ func TestRequestLocaleReachesTheDeploySource(t *testing.T) {
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 	assert.Equal(t, "fr_FR", source.pushLocale())
 
-	// A user without a usable language leaves the locale empty, and the
-	// request still succeeds.
-	plain := &model.User{Model: model.Model{ID: 209}, Name: "plain", Status: true, OTPSecret: []byte("enabled"), Language: "not-a-language"}
+	// A client may send the locale in another case or with another
+	// separator, and the plugin receives the exact catalog code.
+	for _, header := range []string{"zh-CN", "zh-cn", "zh_cn", "zh-Hans"} {
+		recorder = requestWithLocale(router, http.MethodPost, "/cert_deploy_targets/test",
+			`{"kind":"`+apiTestKind+`","config":{"zone_id":"z"},"cert_id":`+certID+`}`, session, header)
+		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+		assert.Equal(t, "zh_CN", source.validateLocale(), header)
+		assert.Equal(t, "zh_CN", source.pushLocale(), header)
+	}
+
+	// Whitespace around the header value is ignored.
+	recorder = requestWithLocale(router, http.MethodPost, "/cert_deploy_targets/test",
+		`{"kind":"`+apiTestKind+`","config":{"zone_id":"z"},"cert_id":`+certID+`}`, session, " zh_CN ")
+	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+	assert.Equal(t, "zh_CN", source.validateLocale())
+	assert.Equal(t, "zh_CN", source.pushLocale())
+
+	// The signed in user's language is normalized too.
+	plain := &model.User{Model: model.Model{ID: 209}, Name: "plain", Status: true, OTPSecret: []byte("enabled"), Language: "zh-CN"}
 	require.NoError(t, model.UseDB().Create(plain).Error)
 	plainRouter := newRouter(nil, plain)
 	recorder = request(plainRouter, http.MethodPost, "/cert_deploy_targets/test",
 		`{"kind":"`+apiTestKind+`","config":{"zone_id":"z"},"cert_id":`+certID+`}`, internaluser.SetSecureSessionID(plain.ID))
 	require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
-	assert.Empty(t, source.validateLocale())
-	assert.Empty(t, source.pushLocale())
+	assert.Equal(t, "zh_CN", source.validateLocale())
+	assert.Equal(t, "zh_CN", source.pushLocale())
+
+	// A user without a usable language leaves the locale empty, with or
+	// without a usable header, and the request still succeeds.
+	unknown := &model.User{Model: model.Model{ID: 212}, Name: "unknown", Status: true, OTPSecret: []byte("enabled"), Language: "not-a-language"}
+	require.NoError(t, model.UseDB().Create(unknown).Error)
+	unknownRouter := newRouter(nil, unknown)
+	for _, header := range []string{"", "xx_YY"} {
+		recorder = requestWithLocale(unknownRouter, http.MethodPost, "/cert_deploy_targets/test",
+			`{"kind":"`+apiTestKind+`","config":{"zone_id":"z"},"cert_id":`+certID+`}`, internaluser.SetSecureSessionID(unknown.ID), header)
+		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
+		assert.Empty(t, source.validateLocale(), header)
+		assert.Empty(t, source.pushLocale(), header)
+	}
 }
 
 // TestTargetCredentialsAreRedacted covers the interactive reads and writes
