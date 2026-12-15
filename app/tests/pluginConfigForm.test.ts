@@ -1,14 +1,15 @@
 import { describe, expect, test } from 'bun:test'
 import { PROTECTED_VALUE_PLACEHOLDER } from '@/api/settings'
 import {
-  CONFIGURATION_SECRET_MASKED_PLACEHOLDER,
+  CONFIGURATION_SECRET_MASK,
   configurationFieldControl,
+  configurationHelpText,
   configurationSecretDisplayText,
   configurationSecretDisplayValue,
   configurationSecretInputReadonly,
   configurationSecretInputUpdate,
+  configurationSecretMaskVisible,
   configurationSecretPlaceholder,
-  configurationSecretPlaceholderKind,
   configurationSecretToggleMode,
   isConfigurationFieldEmpty,
   isConfigurationValueRedacted,
@@ -16,6 +17,10 @@ import {
   serializeConfigurationList,
   updateConfigurationSecretValue,
 } from '../src/components/PluginConfigForm/configFields'
+
+Object.assign(globalThis, {
+  $gettext: (text: string) => text,
+})
 
 describe('parseConfigurationList', () => {
   test('keeps string items of a JSON array', () => {
@@ -102,28 +107,15 @@ describe('isConfigurationValueRedacted', () => {
 })
 
 describe('configurationSecretDisplayValue', () => {
-  test('shows a redacted list as blank and keeps an edited echo', () => {
+  test('keeps a redacted input empty so the mask never becomes its value', () => {
     expect(configurationSecretDisplayValue(PROTECTED_VALUE_PLACEHOLDER)).toBe('')
     expect(configurationSecretDisplayValue('["a","b"]')).toBe('["a","b"]')
     expect(configurationSecretDisplayValue()).toBeUndefined()
   })
 })
 
-describe('configurationSecretPlaceholderKind', () => {
-  test('masks a stored redacted value so the input never looks empty', () => {
-    expect(configurationSecretPlaceholderKind(PROTECTED_VALUE_PLACEHOLDER)).toBe('masked')
-    expect(CONFIGURATION_SECRET_MASKED_PLACEHOLDER).toBe('••••••••')
-  })
-
-  test('shows no hint for an empty or typed value', () => {
-    expect(configurationSecretPlaceholderKind()).toBeUndefined()
-    expect(configurationSecretPlaceholderKind('')).toBeUndefined()
-    expect(configurationSecretPlaceholderKind('typed-secret')).toBeUndefined()
-  })
-})
-
 describe('configurationSecretDisplayText', () => {
-  test('shows the plaintext inline only while revealed', () => {
+  test('shows the plaintext inline only while revealed and leaves hidden redacted input empty', () => {
     expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, 'tok_live_abcdef', true)).toBe('tok_live_abcdef')
     expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, 'tok_live_abcdef', false)).toBe('')
   })
@@ -142,17 +134,58 @@ describe('configurationSecretDisplayText', () => {
   })
 })
 
-describe('configurationSecretPlaceholder', () => {
-  test('masks a hidden redacted value and shows no mask while revealed', () => {
-    expect(configurationSecretPlaceholder(PROTECTED_VALUE_PLACEHOLDER, false))
-      .toBe(CONFIGURATION_SECRET_MASKED_PLACEHOLDER)
+describe('configurationSecretMaskVisible', () => {
+  test('shows the overlay only for a hidden, unfocused redacted value', () => {
+    expect(CONFIGURATION_SECRET_MASK).toBe('••••••••')
+    expect(configurationSecretMaskVisible(PROTECTED_VALUE_PLACEHOLDER, false, false)).toBe(true)
+    expect(configurationSecretMaskVisible(PROTECTED_VALUE_PLACEHOLDER, false, true)).toBe(false)
+    expect(configurationSecretMaskVisible(PROTECTED_VALUE_PLACEHOLDER, true, false)).toBe(false)
+    expect(configurationSecretMaskVisible('typed-secret', false, false)).toBe(false)
+  })
+
+  test('the overlay is not a placeholder and never fills the input', () => {
+    expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, undefined, false)).toBe('')
+    expect(configurationSecretPlaceholder(PROTECTED_VALUE_PLACEHOLDER, false)).toBeUndefined()
     expect(configurationSecretPlaceholder(PROTECTED_VALUE_PLACEHOLDER, true)).toBeUndefined()
   })
 
-  test('shows no hint for an empty or typed value or a missing plaintext', () => {
-    expect(configurationSecretPlaceholder(undefined, false)).toBeUndefined()
-    expect(configurationSecretPlaceholder('', false)).toBeUndefined()
+  test('shows the normal hint for an empty field and nothing for a typed value', () => {
+    expect(configurationSecretPlaceholder(undefined, false)).toBe('Please enter')
+    expect(configurationSecretPlaceholder('', false)).toBe('Please enter')
+    expect(configurationSecretPlaceholder('   ', false)).toBe('Please enter')
     expect(configurationSecretPlaceholder('typed-secret', false)).toBeUndefined()
+  })
+})
+
+describe('configurationHelpText', () => {
+  test('drops the plugin 2.2.0 storage note from secret fields', () => {
+    expect(configurationHelpText(
+      { secret: true },
+      'Stored encrypted by Nginx UI; the interface only shows a masked value.',
+    )).toBeUndefined()
+    expect(configurationHelpText(
+      { secret: true },
+      '由 Nginx UI 加密存储，界面仅显示掩码值。',
+    )).toBeUndefined()
+    expect(configurationHelpText(
+      { secret: true },
+      '由 Nginx UI 加密儲存，介面僅顯示遮罩值。',
+    )).toBeUndefined()
+  })
+
+  test('keeps objective help text next to the dropped note', () => {
+    expect(configurationHelpText(
+      { secret: true },
+      'Stored encrypted by Nginx UI; the interface only shows a masked value. Use an API token with write access.',
+    )).toBe('Use an API token with write access.')
+  })
+
+  test('leaves non-secret fields and ordinary secret help untouched', () => {
+    const note = 'Stored encrypted by Nginx UI; the interface only shows a masked value.'
+    expect(configurationHelpText({ secret: false }, note)).toBe(note)
+    expect(configurationHelpText({ secret: true }, 'The token needs DNS edit permission.'))
+      .toBe('The token needs DNS edit permission.')
+    expect(configurationHelpText({ secret: true }, '   ')).toBeUndefined()
   })
 })
 
@@ -195,13 +228,16 @@ describe('configurationSecretInputUpdate', () => {
     expect(configurationSecretInputUpdate('reveal', true, false)).toBe('ignore')
   })
 
-  test('a masked reveal edit replaces the stored value and any other edit becomes the form value', () => {
+  test('a masked redacted edit replaces the stored value and a typed value edits normally', () => {
     expect(configurationSecretInputUpdate('reveal', false, false)).toBe('replace')
-    // After hiding, typing replaces the redacted model value end to end.
-    expect(updateConfigurationSecretValue(PROTECTED_VALUE_PLACEHOLDER, 'typed-replacement'))
-      .toBe('typed-replacement')
+    // A redacted value also replaces while its reveal is unavailable: the
+    // input shows the fixed mask, so submitted text must not append to it.
+    expect(configurationSecretInputUpdate('hidden', false, false)).toBe('replace')
+    expect(configurationSecretDisplayText(PROTECTED_VALUE_PLACEHOLDER, undefined, false)).toBe('')
+    const replacement = updateConfigurationSecretValue(PROTECTED_VALUE_PLACEHOLDER, 'typed-replacement')
+    expect(replacement).toBe('typed-replacement')
+    expect(replacement).not.toContain(CONFIGURATION_SECRET_MASK)
     expect(configurationSecretInputUpdate('builtin', false, false)).toBe('emit')
-    expect(configurationSecretInputUpdate('hidden', false, false)).toBe('emit')
   })
 })
 

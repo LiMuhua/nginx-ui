@@ -5,9 +5,11 @@ import { EyeInvisibleOutlined, EyeOutlined } from '@antdv-next/icons'
 import { TwoFACancelledError } from '@/components/TwoFA'
 import { isApiErrorReported, isTwoFactorCancelled } from '@/lib/http'
 import {
+  CONFIGURATION_SECRET_MASK,
   configurationSecretDisplayText,
   configurationSecretInputReadonly,
   configurationSecretInputUpdate,
+  configurationSecretMaskVisible,
   configurationSecretPlaceholder,
   configurationSecretToggleMode,
   isConfigurationValueRedacted,
@@ -51,13 +53,33 @@ const field = createRevealField(session, () => props.fieldKey)
 // so switching between local and reveal modes can never leave it showing text.
 const eyeVisible = ref(false)
 
+// A stored secret renders the fixed mask as an overlay over an empty input.
+// Focusing hides the overlay so typing and pasting produce only the typed
+// text; blur restores it while the model is still the redaction sentinel.
+const isFocused = ref(false)
+
+function onFocus() {
+  isFocused.value = true
+}
+
+function onBlur() {
+  isFocused.value = false
+}
+
 const isRedacted = computed(() => isConfigurationValueRedacted(props.value))
 const revealAvailable = computed(() => Boolean(props.reveal) && (props.targetId ?? 0) > 0)
 const toggleMode = computed(() => configurationSecretToggleMode(isRedacted.value, revealAvailable.value))
 const isRevealMode = computed(() => toggleMode.value === 'reveal')
 
-// The mask hint belongs to the hidden state only: while the cached plaintext is
-// on screen the input shows that value instead.
+// A stored secret keeps the input empty and shows the fixed mask overlay; the
+// placeholder only labels an empty field. While the cached plaintext is on
+// screen the input shows that value instead.
+const maskVisible = computed(() => configurationSecretMaskVisible(
+  props.value,
+  isRevealMode.value && field.visible.value,
+  isFocused.value,
+))
+
 const placeholder = computed(() => configurationSecretPlaceholder(
   props.value,
   isRevealMode.value && field.visible.value,
@@ -66,7 +88,7 @@ const placeholder = computed(() => configurationSecretPlaceholder(
 // A pending reveal and a visible plaintext both lock the input, so a native
 // edit can neither overwrite the value that is about to arrive nor carry the
 // displayed plaintext into the form model. A replacement is typed after the
-// eye is closed, when the masked input renders empty.
+// eye is closed, when the input shows the fixed mask again.
 const revealReadonly = computed(() => configurationSecretInputReadonly(
   toggleMode.value,
   field.visible.value,
@@ -172,9 +194,9 @@ function onInput(value: string | number | undefined) {
   if (update === 'ignore')
     return
   if (update === 'replace') {
-    // A typed replacement leaves the reveal flow: drop this field's cached
-    // plaintext and mask it, then write the typed value as the normal form
-    // value through the caller's sentinel-aware handler.
+    // Typing over a redacted value (reveal available or not) replaces the mask
+    // end to end: drop this field's cached plaintext and mask it, then write
+    // the typed value through the caller's sentinel-aware handler.
     field.edit()
   }
   emit('update:value', value)
@@ -182,22 +204,45 @@ function onInput(value: string | number | undefined) {
 </script>
 
 <template>
-  <AInputPassword
-    :value="displayedValue"
-    :placeholder="placeholder"
-    :icon-visible="eyeVisible"
-    :visibility-toggle="visibilityToggle"
-    :readonly="revealReadonly"
-    autocomplete="new-password"
-    @update:value="onInput"
-  >
-    <template #iconRender="{ visible: passwordVisible }">
-      <ASpin
-        v-if="toggleMode === 'reveal' && field.loading.value"
-        size="small"
-      />
-      <EyeOutlined v-else-if="passwordVisible" />
-      <EyeInvisibleOutlined v-else />
-    </template>
-  </AInputPassword>
+  <div class="relative">
+    <AInputPassword
+      :value="displayedValue"
+      :placeholder="placeholder"
+      :icon-visible="eyeVisible"
+      :visibility-toggle="visibilityToggle"
+      :readonly="revealReadonly"
+      autocomplete="new-password"
+      @focus="onFocus"
+      @blur="onBlur"
+      @update:value="onInput"
+    >
+      <template #iconRender="{ visible: passwordVisible }">
+        <ASpin
+          v-if="toggleMode === 'reveal' && field.loading.value"
+          size="small"
+        />
+        <EyeOutlined v-else-if="passwordVisible" />
+        <EyeInvisibleOutlined v-else />
+      </template>
+    </AInputPassword>
+    <span
+      v-if="maskVisible"
+      class="secret-mask-overlay"
+      aria-hidden="true"
+    >{{ CONFIGURATION_SECRET_MASK }}</span>
+  </div>
 </template>
+
+<style scoped>
+/* Aligned with the input's text start; pointer events stay with the input. */
+.secret-mask-overlay {
+  position: absolute;
+  inset-block: 0;
+  left: 11px;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  user-select: none;
+  color: var(--ant-color-text);
+}
+</style>

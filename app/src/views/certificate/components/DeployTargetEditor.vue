@@ -9,12 +9,12 @@ import { useRevealStepUp } from '@/components/SecretReveal/useRevealStepUp'
 import { useSettingsStore } from '@/pinia'
 import { translatePluginText } from '@/plugin/text'
 import {
+  applyUserDeployKindChange,
   certificateOptions,
   deployKinds,
   findDeployKind,
   loadCertificateOptions,
   loadDeployKinds,
-  sanitizeDeployConfig,
 } from '../deployTargets'
 
 // The kind, form values and certificate binding of a deploy target, with a
@@ -79,11 +79,13 @@ const config = computed<Record<string, string>>({
   },
 })
 
-// Keep only the values the selected kind declares.
-watch(() => target.value.kind, value => {
-  if (findDeployKind(value))
-    target.value.config = sanitizeDeployConfig(value, target.value.config)
-})
+// Sanitize only when the user picks a kind. A saved target hydrates its kind
+// into the model after mount (undefined -> stored kind); watching the model
+// here would mistake that for a kind change and drop the stored secret
+// placeholders before the fields can render them.
+function handleKindChange(value: string) {
+  applyUserDeployKindChange(target.value, value)
+}
 
 // Reveals exactly one stored secret of a saved target after the step-up. The
 // value is returned to the transient viewer and never written to the form.
@@ -161,6 +163,7 @@ async function handleDryRun() {
         v-model:value="target.kind"
         :options="kindOptions"
         :placeholder="$gettext('Select a target type')"
+        @change="handleKindChange"
       />
     </AFormItem>
     <AAlert

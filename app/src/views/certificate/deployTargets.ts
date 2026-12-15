@@ -50,6 +50,20 @@ export function sanitizeDeployConfig(kind: string | undefined, config: Record<st
   )
 }
 
+/**
+ * Applies a target kind the user picked in the editor. Only this path may
+ * sanitize: hydrating a saved target changes the kind from undefined to the
+ * stored value and must keep the stored secret placeholders intact.
+ */
+export function applyUserDeployKindChange(
+  target: { kind?: string, config?: Record<string, string> },
+  kind: string,
+): void {
+  if (!findDeployKind(kind))
+    return
+  target.config = sanitizeDeployConfig(kind, target.config)
+}
+
 export interface CertificateOption {
   id: number
   name: string

@@ -7,6 +7,7 @@ import SecretRevealInput from '@/components/SecretReveal/SecretRevealInput.vue'
 import { translatePluginText } from '@/plugin/text'
 import {
   configurationFieldControl,
+  configurationHelpText,
   parseConfigurationList,
   serializeConfigurationList,
   updateConfigurationSecretValue,
@@ -64,6 +65,12 @@ function onSecret(key: string, value: string | number | null | undefined) {
   update(key, updateConfigurationSecretValue(values.value[key], value))
 }
 
+// Secret fields hide the plugin's storage note; its objective help text still
+// renders.
+function helpTextOf(field: ConfigurationField): string | undefined {
+  return configurationHelpText(field, translatePluginText(field.help_text))
+}
+
 function numberValue(key: string): number | undefined {
   const raw = displayValue(key)
   if (raw === undefined || raw === '')
@@ -102,7 +109,7 @@ function onList(key: string, list: string[]) {
     v-for="field in props.fields"
     :key="field.key"
     :label="translatePluginText(field.display_name)"
-    :extra="translatePluginText(field.help_text) || undefined"
+    :extra="helpTextOf(field)"
     :required="field.required"
   >
     <ASwitch

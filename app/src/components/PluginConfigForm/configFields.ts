@@ -73,35 +73,33 @@ export function configurationFieldControl(
   return 'text'
 }
 
-/** A redacted value displays as an empty masked input so typing starts clean; the model keeps the placeholder. */
+/** The fixed mask a stored secret shows while hidden. It is rendered as an overlay and never as the input value. */
+export const CONFIGURATION_SECRET_MASK = '••••••••'
+
+/**
+ * A redacted value displays as an empty input; the overlay supplies the mask,
+ * so the mask and any text appended to it can never reach the form model.
+ */
 export function configurationSecretDisplayValue(value?: string): string | undefined {
   if (isConfigurationValueRedacted(value))
     return ''
   return value
 }
 
-/** The mask a stored secret shows while its plaintext is hidden, so the input never looks empty. */
-export const CONFIGURATION_SECRET_MASKED_PLACEHOLDER = '••••••••'
-
-/** What an empty secret input tells the user: only a stored redacted value shows a mask. */
-export type ConfigurationSecretPlaceholderKind = 'masked' | undefined
-
-/**
- * Picks the placeholder kind for a secret input. An empty or typed field shows
- * no hint: "leave blank" would mislead an unsaved required field, where nothing
- * is stored yet.
- */
-export function configurationSecretPlaceholderKind(value?: string): ConfigurationSecretPlaceholderKind {
-  if (isConfigurationValueRedacted(value))
-    return 'masked'
-  return undefined
+/** Whether the hidden-state mask overlay is visible: only for a redacted value, not while revealed or focused. */
+export function configurationSecretMaskVisible(
+  value: string | undefined,
+  isVisible: boolean,
+  isFocused: boolean,
+): boolean {
+  return isConfigurationValueRedacted(value) && !isVisible && !isFocused
 }
 
 /**
- * Inline value of a secret input. A revealed plaintext replaces the masked
- * echo in the same input; the form model keeps the placeholder until the user
- * edits the field. An empty or dropped plaintext renders an empty input, which
- * is why an empty stored secret still shows nothing while revealed.
+ * Inline value of a secret input. A revealed plaintext replaces the mask in the
+ * same input; the form model keeps the placeholder until the user edits the
+ * field. An empty or dropped plaintext renders an empty input, which is why an
+ * empty stored secret still shows nothing while revealed.
  */
 export function configurationSecretDisplayText(
   stored: string | undefined,
@@ -114,19 +112,49 @@ export function configurationSecretDisplayText(
 }
 
 /**
- * The placeholder of a secret input. A hidden redacted value keeps its mask so
- * an untouched field never looks empty; a revealed value shows no mask, since
- * the input already holds the plaintext.
+ * Placeholder of a secret input. A stored redacted value has no placeholder:
+ * the fixed mask overlay is shown instead. An empty field shows the
+ * normal "Please enter" hint. A revealed value shows none, since the input
+ * already holds the plaintext.
  */
 export function configurationSecretPlaceholder(
   value: string | undefined,
   isRevealed: boolean,
 ): string | undefined {
-  if (isRevealed)
+  if (isRevealed || isConfigurationValueRedacted(value))
     return undefined
-  return configurationSecretPlaceholderKind(value) === 'masked'
-    ? CONFIGURATION_SECRET_MASKED_PLACEHOLDER
-    : undefined
+  return value?.trim()
+    ? undefined
+    : $gettext('Please enter')
+}
+
+/**
+ * Sent text of plugin 2.2.0 for a secret field. It describes the storage
+ * detail rather than the field, so the host keeps it out of the form until the
+ * plugin release replaces it. Objective help text is preserved.
+ */
+const SECRET_STORAGE_NOTES = [
+  'Stored encrypted by Nginx UI; the interface only shows a masked value.',
+  '由 Nginx UI 加密存储，界面仅显示掩码值。',
+  '由 Nginx UI 加密儲存，介面僅顯示遮罩值。',
+]
+
+/** Help text of a configuration field, without the secret storage note. */
+export function configurationHelpText(
+  field: Pick<ConfigurationField, 'secret'>,
+  text?: string,
+): string | undefined {
+  const trimmed = text?.trim()
+  if (!trimmed)
+    return undefined
+  if (!field.secret)
+    return trimmed
+
+  let result = trimmed
+  for (const note of SECRET_STORAGE_NOTES)
+    result = result.replaceAll(note, '')
+
+  return result.replace(/\s{2,}/g, ' ').trim() || undefined
 }
 
 /**
@@ -154,7 +182,7 @@ export function configurationSecretToggleMode(
  * plaintext both lock the input, so a native edit can neither overwrite the
  * value that is about to arrive nor carry the displayed plaintext into the
  * form model. A replacement can be typed after the eye is closed, when the
- * masked input renders empty.
+ * input shows the fixed mask again.
  */
 export function configurationSecretInputReadonly(
   mode: ConfigurationSecretToggleMode,
@@ -170,9 +198,10 @@ export type ConfigurationSecretInputUpdate = 'ignore' | 'replace' | 'emit'
 /**
  * Decides what a secret input does with a native update. A pending reveal and
  * a visible plaintext ignore it: the control forwards the whole input value,
- * so the displayed plaintext must never reach the form model. A hidden reveal
- * flow treats the text as a typed replacement that invalidates the cache; any
- * other edit becomes the normal form value.
+ * so the displayed plaintext must never reach the form model. A hidden
+ * redacted value shows the fixed mask and treats submitted text as a typed
+ * replacement, never as an appended edit; only a typed value uses the normal
+ * form path.
  */
 export function configurationSecretInputUpdate(
   mode: ConfigurationSecretToggleMode,
@@ -181,9 +210,9 @@ export function configurationSecretInputUpdate(
 ): ConfigurationSecretInputUpdate {
   if (isVisible || isLoading)
     return 'ignore'
-  return mode === 'reveal'
-    ? 'replace'
-    : 'emit'
+  return mode === 'builtin'
+    ? 'emit'
+    : 'replace'
 }
 
 /** Applies a masked input edit. A blank value keeps a stored placeholder, so an untouched echo does not clear the stored credential. */
