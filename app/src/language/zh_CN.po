@@ -14974,3 +14974,9 @@ msgstr "当前密码不正确"
 
 #~ msgid "2FA"
 #~ msgstr "2FA"
+
+msgid "Authorization failed"
+msgstr "认证失败"
+
+msgid "Session binding cookie required"
+msgstr "需要会话绑定 Cookie"

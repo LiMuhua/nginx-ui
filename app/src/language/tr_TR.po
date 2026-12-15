@@ -15549,3 +15549,9 @@ msgstr "Mevcut şifre yanlış"
 
 #~ msgid "2FA"
 #~ msgstr "İki aşamalı kimlik doğrulaması(2FA)"
+
+msgid "Authorization failed"
+msgstr "Yetkilendirme başarısız"
+
+msgid "Session binding cookie required"
+msgstr "Oturum bağlama çerezi gerekli"

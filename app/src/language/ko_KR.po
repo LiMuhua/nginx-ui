@@ -15100,3 +15100,9 @@ msgstr "현재 비밀번호가 올바르지 않습니다"
 
 #~ msgid "2FA"
 #~ msgstr "2FA"
+
+msgid "Authorization failed"
+msgstr "인증 실패"
+
+msgid "Session binding cookie required"
+msgstr "세션 바인딩 쿠키가 필요합니다"

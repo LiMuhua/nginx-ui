@@ -15635,3 +15635,9 @@ msgstr "Неверный текущий пароль"
 
 #~ msgid "2FA"
 #~ msgstr "2FA"
+
+msgid "Authorization failed"
+msgstr "Ошибка авторизации"
+
+msgid "Session binding cookie required"
+msgstr "Требуется cookie привязки сессии"

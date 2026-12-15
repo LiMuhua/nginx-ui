@@ -14054,3 +14054,9 @@ msgstr ""
 
 msgid "Current password is invalid"
 msgstr ""
+
+msgid "Authorization failed"
+msgstr ""
+
+msgid "Session binding cookie required"
+msgstr ""

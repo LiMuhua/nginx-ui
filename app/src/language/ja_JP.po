@@ -15661,3 +15661,9 @@ msgstr "現在のパスワードが正しくありません"
 
 #~ msgid "2FA"
 #~ msgstr "二要素認証"
+
+msgid "Authorization failed"
+msgstr "認証に失敗しました"
+
+msgid "Session binding cookie required"
+msgstr "セッション固定用 Cookie が必要です"

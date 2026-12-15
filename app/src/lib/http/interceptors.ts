@@ -9,9 +9,10 @@ import use2FAModal, { TwoFACancelledError } from '@/components/TwoFA/use2FAModal
 import gettext from '@/gettext'
 import { getBrowserFingerprint } from '@/lib/helper'
 import { ENCODED_PATH_PREFIX, encodePathParam, normalizeRequestUrl, PATH_PARAMS_BY_URL } from '@/lib/helper/encodePathParam'
+import { normalizeLanguageCode } from '@/lib/helper/i18n'
 import { useSettingsStore, useUserStore } from '@/pinia'
 import router from '@/routes'
-import { handleApiError, markApiErrorReported, useMessageDedupe } from './error'
+import { handleApiError, markApiErrorReported, summarizeRequestError, useMessageDedupe } from './error'
 import { normalizeHttpError, shouldLogoutOnAuthFailure } from './normalizeError'
 
 const { setRequestInterceptor, setResponseInterceptor } = useAxios()
@@ -123,8 +124,9 @@ export function applyAuthHeaders(config: InternalAxiosRequestConfig): InternalAx
   }
 
   // Cert deploy requests forward this to plugins so their detail text
-  // matches the interface language; other endpoints ignore it.
-  config.headers['X-Locale'] = gettext.current
+  // matches the interface language; other endpoints ignore it. Send the
+  // canonical catalog code, never a BCP-47 tag such as zh-CN.
+  config.headers['X-Locale'] = normalizeLanguageCode(gettext.current) || 'en'
 
   if (secureSessionId.value) {
     config.headers['X-Secure-Session-ID'] = secureSessionId.value
@@ -282,7 +284,8 @@ export function setupResponseInterceptor() {
         return Promise.reject(error)
       }
 
-      console.error(error)
+      // The raw Axios error carries the Authorization header in config.headers.
+      console.error(summarizeRequestError(error))
       const errData = normalizeHttpError(error)
       await handleApiError(errData, dedupe)
       markApiErrorReported(errData)
